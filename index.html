@@ -1260,7 +1260,10 @@ function getSavedRaw(){
   return main;
 }
 const FORCE_FRESH_KEY="max_click_simulator_force_fresh";
+const GLOBAL_RESET_KEY="max_click_simulator_global_reset";
 let forceFreshReset=read(FORCE_FRESH_KEY)==="1";
+let lastGlobalReset="";
+try{lastGlobalReset=localStorage.getItem(GLOBAL_RESET_KEY)||""}catch{}
 let lastSavedRaw=forceFreshReset?null:getSavedRaw();
 let state=loadGame(forceFreshReset?"":lastSavedRaw),soundEnabled=read(SOUND_STORAGE_KEY)!=="off";
 function snapshot(){
@@ -3067,6 +3070,7 @@ function scheduleOnlineScoreSync(){if(!sbCurrentUser())return;clearTimeout(onlin
 async function syncOnlineScore(){
   if(!sbCurrentUser()){onlineMessage('Sign in first to submit your score.',true);return}
   try{
+    if(!lastGlobalReset&&typeof ensureResetMarker==="function")await ensureResetMarker();
     const total=Math.max(0,Number(state.total)||0);
     const rebirths=Math.max(0,Number(bu.rebirths)||0);
     const collection=Math.max(0,Number(state.inventory?.length)||0);
@@ -3076,7 +3080,8 @@ async function syncOnlineScore(){
       body:JSON.stringify({
         p_total_max:total<=Number.MAX_SAFE_INTEGER?Math.floor(total):BigInt(Math.floor(total)).toString(),
         p_rebirths:Math.floor(rebirths),
-        p_collection_count:Math.floor(collection)
+        p_collection_count:Math.floor(collection),
+        p_reset_at:lastGlobalReset||null
       })
     });
     onlineMessage(`SYNC SUCCESS — ${leaderboardNumber(total)} MAX · ${leaderboardNumber(rebirths)} REBIRTH.`);
@@ -3235,9 +3240,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&csReady&&s
 setInterval(()=>{if(sbCurrentUser()&&csReady&&document.visibilityState==='visible')csPull(true).catch(()=>{})},20000);
 window.addEventListener('focus',()=>{if(sbCurrentUser()&&csReady)setTimeout(()=>csPull(true).catch(()=>{}),700)});
 
-const GLOBAL_RESET_KEY="max_click_simulator_global_reset";
-let lastGlobalReset="";
-try{lastGlobalReset=localStorage.getItem(GLOBAL_RESET_KEY)||""}catch{}
 function hardLocalReset(at){
   try{
     csReady=false;
@@ -3255,6 +3257,23 @@ function hardLocalReset(at){
   try{location.reload()}catch{}
 }
 function applyGlobalReset(at){hardLocalReset(at||new Date().toISOString())}
+async function factoryWipe(){
+  try{
+    const u=sbCurrentUser();
+    if(u){
+      await sbRequest(`/rest/v1/game_saves?user_id=eq.${encodeURIComponent(u.id)}`,{method:"DELETE"});
+      await sbRequest(`/rest/v1/leaderboard_scores?user_id=eq.${encodeURIComponent(u.id)}`,{method:"DELETE"});
+    }
+  }catch{}
+  try{
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem(FORCE_FRESH_KEY,"1");
+  }catch{}
+  try{if(window.caches)caches.keys().then(keys=>Promise.all(keys.map(k=>caches.delete(k)))).catch(()=>{})}catch{}
+  try{if(indexedDB.databases)indexedDB.databases().then(dbs=>dbs.forEach(d=>indexedDB.deleteDatabase(d.name))).catch(()=>{})}catch{}
+  setTimeout(()=>{try{location.reload()}catch{}},150);
+}
 async function checkGlobalReset(){
   try{
     const rows=await sbRequest("/rest/v1/global_state?select=reset_at&id=eq.1&limit=1");
@@ -4448,7 +4467,7 @@ dlg.innerHTML=`
 </div>
 <div class="adm-sec"><h3>SAVE</h3>
 <div class="adm-row"><button data-act="save">SAVE NOW</button><button data-act="cloud">PUSH CLOUD SAVE</button><button data-act="reset" class="adm-danger">RESET MY DATA (CLOUD+LOCAL)</button></div>
-<div class="adm-row"><button data-act="reset-all" class="adm-danger">RESET ALL + DELETE ACCOUNTS</button><button data-act="delete-everything" class="adm-danger">DELETE EVERYTHING (INCL. ME)</button><button data-act="reset-forecast" class="adm-danger">RESET FORECAST</button></div>
+<div class="adm-row"><button data-act="reset-all" class="adm-danger">RESET ALL + DELETE ACCOUNTS</button><button data-act="delete-everything" class="adm-danger">DELETE EVERYTHING (INCL. ME)</button><button data-act="factory" class="adm-danger">FACTORY WIPE (LOCAL+CLOUD+LOGOUT)</button><button data-act="reset-forecast" class="adm-danger">RESET FORECAST</button></div>
 </div>`;
 document.body.append(dlg);
 
@@ -4734,7 +4753,13 @@ dlg.addEventListener("click",async e=>{
     else if(act==="cloud"){if(typeof csPush==="function"){await csPush();notify("CLOUD","PUSHED")}else notify("CLOUD","NOT READY")}
     else if(act==="reset"){
       if(!confirm("Delete YOUR cloud save and ALL local data/backups on this browser?"))return;
-      try{const u=sbCurrentUser();if(u)await sbRequest(`/rest/v1/game_saves?user_id=eq.${encodeURIComponent(u.id)}`,{method:"DELETE"})}catch{}
+      try{
+        const u=sbCurrentUser();
+        if(u){
+          await sbRequest(`/rest/v1/game_saves?user_id=eq.${encodeURIComponent(u.id)}`,{method:"DELETE"});
+          await sbRequest(`/rest/v1/leaderboard_scores?user_id=eq.${encodeURIComponent(u.id)}`,{method:"DELETE"});
+        }
+      }catch{}
       hardLocalReset();
     }
     else if(act==="reset-all"){
@@ -4759,6 +4784,10 @@ dlg.addEventListener("click",async e=>{
         notify("DELETE FAILED",e&&e.message?e.message:"Run SQL v11 first");
         if(confirm("Cloud delete failed. Clear this device's data and backups anyway?"))hardLocalReset();
       }
+    }
+    else if(act==="factory"){
+      if(!confirm("FACTORY WIPE?\n\nDeletes your cloud save, your leaderboard row, ALL local saves/backups, caches and logs you out. After this you can create a brand-new account with zero data."))return;
+      await factoryWipe();
     }
     else if(act==="reset-forecast"){
       if(!confirm("Reset the global weather/forecast for every player?"))return;
