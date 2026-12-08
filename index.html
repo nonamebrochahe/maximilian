@@ -831,6 +831,15 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 #collection-grid .mut-fx.bloodmoon{background:radial-gradient(circle at 50% 24%,rgba(255,120,100,.8),rgba(190,20,30,.45) 30%,transparent 60%),linear-gradient(180deg,rgba(60,0,10,.45),rgba(130,10,24,.3));animation:wxFogBreath 3s ease-in-out infinite alternate}
 @media(prefers-reduced-motion:reduce){#wx-card .wx-petal,#wx-card .wx-sandstreak,#wx-card .wx-ember,#wx-card .wx-bmoon{animation:none!important}}
 #collection-grid .mut-fx.heavenly{background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.9),rgba(255,244,190,.28) 60%,transparent 80%);animation:wxHoly 3s ease-in-out infinite alternate}
+#music-playlist{width:min(560px,calc(100vw - 24px))}
+#music-playlist-list{max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.music-row{display:grid;grid-template-columns:54px 1fr;gap:8px;align-items:center;border:2px solid #111;background:#fff;color:#111;padding:5px;text-align:left;cursor:pointer;font:inherit;min-width:0}
+.music-row:hover,.music-row.active{background:#111;color:#fff}
+.music-row img{width:54px;height:54px;object-fit:cover;border:1px solid #111;display:block;background:#eee}
+.music-row .mt{font-size:12px;line-height:1.25;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music-row .ma{font-size:9px;opacity:.7;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#music-menu button{display:block;width:100%;text-align:left;white-space:nowrap;margin:2px 0}
+#music-playlist .panel-header{display:flex;align-items:center;gap:6px;justify-content:space-between}
 </style>
 </head>
 <body>
@@ -1520,28 +1529,158 @@ const PLAYLIST=[
 let trackIndex=Math.floor(Math.random()*PLAYLIST.length);
 const bgMusic=new Audio();
 bgMusic.loop=false;bgMusic.preload="auto";
+const LOCAL_PLAYLIST=PLAYLIST.slice();
+let onlineMode=false,onlineLoading=false,onlineErrors=0;
+function shuffleArr(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function loadTrack(i,autoplay=false){
-  trackIndex=i;const t=PLAYLIST[i];
+  if(!PLAYLIST.length)return;
+  trackIndex=((i%PLAYLIST.length)+PLAYLIST.length)%PLAYLIST.length;
+  const t=PLAYLIST[trackIndex];
   bgMusic.src=t.src;
-  $("music-cover").src=t.cover;$("music-title").textContent=t.title;
-  if(autoplay&&soundEnabled){const r=bgMusic.play();if(r&&r.catch)r.catch(()=>{})}
+  const cover=$("music-cover");
+  cover.onerror=()=>{cover.onerror=null;cover.src="music1.jpg"};
+  cover.src=t.cover||"music1.jpg";
+  cover.title="Right-click / long-press: MUSIC MENU";
+  $("music-title").textContent=t.title||"Unknown track";
+  if(autoplay&&soundEnabled){
+    bgMusic.volume=window.__bgFadeIn?0:musicVolume;
+    const r=bgMusic.play();if(r&&r.catch)r.catch(()=>{});
+  }
+  const pl=document.getElementById("music-playlist");
+  if(pl&&pl.open)renderPlaylist();
 }
-function skipTrack(){
-  let n;do{n=Math.floor(Math.random()*PLAYLIST.length)}while(PLAYLIST.length>1&&n===trackIndex);
-  loadTrack(n,true);
+function nextTrack(force=false){
+  if(PLAYLIST.length<=1)return;
+  const play=force||!bgMusic.paused||bgMusicStarted;
+  loadTrack(trackIndex+1,play&&soundEnabled);
 }
-bgMusic.addEventListener("ended",skipTrack);
-bgMusic.addEventListener("error",()=>{if(PLAYLIST.length>1)setTimeout(skipTrack,500)});
+function prevTrack(){
+  if(PLAYLIST.length<=1)return;
+  loadTrack(trackIndex-1,!bgMusic.paused&&soundEnabled);
+}
+function skipTrack(){nextTrack(true)}
+function togglePlayback(){
+  if(bgMusic.paused){unlockAudio();bgMusic.volume=musicVolume;const p=bgMusic.play();if(p&&p.catch)p.catch(()=>{});}
+  else bgMusic.pause();
+}
+function shufflePlaylist(){shuffleArr(PLAYLIST);loadTrack(0,!bgMusic.paused&&soundEnabled)}
+bgMusic.addEventListener("ended",()=>nextTrack(true));
+bgMusic.addEventListener("error",()=>{
+  if(onlineMode){
+    onlineErrors++;
+    if(onlineErrors<=3){setTimeout(()=>nextTrack(true),600);return}
+    onlineMode=false;onlineErrors=0;
+    PLAYLIST.length=0;PLAYLIST.push(...LOCAL_PLAYLIST);
+    loadTrack(0,false);
+    notify("ONLINE MUSIC","STREAM FAILED - LOCAL PLAYLIST");
+    return;
+  }
+  if(PLAYLIST.length>1)setTimeout(()=>nextTrack(true),600);
+});
 loadTrack(trackIndex);
+
+function jsonp(url,param="callback",timeout=9000){
+  return new Promise((resolve,reject)=>{
+    const cb="__mc_music_"+Math.random().toString(36).slice(2);
+    const script=document.createElement("script");
+    let done=false;
+    const cleanup=()=>{if(done)return;done=true;clearTimeout(timer);try{delete window[cb]}catch{};script.remove()};
+    const timer=setTimeout(()=>{cleanup();reject(new Error("Music API timeout"))},timeout);
+    window[cb]=data=>{cleanup();resolve(data)};
+    script.onerror=()=>{cleanup();reject(new Error("Music API error"))};
+    script.src=url+(url.includes("?")?"&":"?")+param+"="+encodeURIComponent(cb);
+    document.head.append(script);
+  });
+}
+const MUSIC_TERMS=["lofi hip hop","synthwave","indie rock","chill electronic","jazz","pop hits","acoustic","electronic","hip hop","classical","r&b","house"];
+function randomMusicTerm(){return MUSIC_TERMS[Math.floor(Math.random()*MUSIC_TERMS.length)]}
+async function fetchItunesTracks(){
+  const term=randomMusicTerm();
+  const data=await jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&limit=30&country=US`);
+  return (data.results||[]).filter(r=>r.previewUrl).map(r=>({
+    src:r.previewUrl,
+    cover:(r.artworkUrl100||"").replace("100x100","300x300"),
+    title:`${r.trackName||"Unknown"} - ${r.artistName||""}`,
+    page:r.trackViewUrl||""
+  }));
+}
+async function fetchDeezerTracks(){
+  const term=randomMusicTerm();
+  const data=await jsonp(`https://api.deezer.com/search?q=${encodeURIComponent(term)}&limit=30&output=jsonp`);
+  return (data.data||[]).filter(t=>t.preview).map(t=>({
+    src:t.preview,
+    cover:(t.album&&(t.album.cover_medium||t.album.cover_big||t.album.cover))||"",
+    title:`${t.title||"Unknown"} - ${(t.artist&&t.artist.name)||""}`,
+    page:t.link||""
+  }));
+}
+async function refreshOnlineMusic(manual=false){
+  if(onlineLoading)return;
+  onlineLoading=true;
+  if(manual)notify("MUSIC","LOADING ONLINE PLAYLIST...");
+  try{
+    let tracks=[],source="";
+    try{tracks=await fetchItunesTracks();if(tracks.length)source="iTunes"}catch(e){}
+    if(!tracks.length){try{tracks=await fetchDeezerTracks();if(tracks.length)source="Deezer"}catch(e){}}
+    if(!tracks.length)throw new Error("no tracks");
+    const wasPlaying=!bgMusic.paused;
+    shuffleArr(tracks);
+    PLAYLIST.length=0;PLAYLIST.push(...tracks.slice(0,30));
+    onlineMode=true;onlineErrors=0;trackIndex=-1;
+    loadTrack(0,wasPlaying&&soundEnabled);
+    if(manual)notify("ONLINE MUSIC",`${PLAYLIST.length} TRACKS · ${source}`);
+  }catch(e){
+    if(manual)notify("ONLINE MUSIC FAILED","USING LOCAL PLAYLIST");
+  }finally{onlineLoading=false}
+}
+
+const playlistDlg=document.createElement("dialog");playlistDlg.id="music-playlist";playlistDlg.className="egg-dialog";
+playlistDlg.innerHTML=`<div class="panel-header"><h2>MUSIC PLAYLIST</h2><button id="music-playlist-refresh" type="button">REFRESH ONLINE</button><button id="music-playlist-close" type="button">X</button></div><div id="music-playlist-list"></div><p class="collection-note">Online tracks are 30-second previews from a public music API. Right-click the cover for player controls.</p>`;
+document.body.append(playlistDlg);
+function renderPlaylist(){
+  const list=$("music-playlist-list");if(!list)return;
+  list.replaceChildren();
+  PLAYLIST.forEach((t,i)=>{
+    const row=document.createElement("button");row.type="button";row.className="music-row"+(i===trackIndex?" active":"");
+    const img=document.createElement("img");img.alt="";img.draggable=false;img.src=t.cover||"music1.jpg";
+    img.addEventListener("error",()=>{img.onerror=null;img.src="music1.jpg"},{once:true});
+    const info=document.createElement("span");const mt=document.createElement("b");mt.className="mt";mt.textContent=t.title||"Unknown";
+    const ma=document.createElement("small");ma.className="ma";ma.textContent=(onlineMode?"ONLINE PREVIEW":"LOCAL FILE");
+    info.append(mt,ma);row.append(img,info);
+    row.addEventListener("click",()=>{loadTrack(i,true);playlistDlg.close()});
+    list.append(row);
+  });
+}
+function openPlaylist(){renderPlaylist();try{if(!playlistDlg.open)playlistDlg.showModal()}catch{}}
+playlistDlg.addEventListener("click",e=>{if(e.target===playlistDlg)playlistDlg.close()});
+$("music-playlist-close").addEventListener("click",()=>playlistDlg.close());
+$("music-playlist-refresh").addEventListener("click",()=>{refreshOnlineMusic(true).then(renderPlaylist)});
+
 {
   const cover=$("music-cover"),menu=$("music-menu");let lp=null;
+  menu.replaceChildren();
+  for(const [act,label] of [["toggle","PLAY / PAUSE"],["next","NEXT TRACK"],["prev","PREVIOUS TRACK"],["shuffle","SHUFFLE PLAYLIST"],["playlist","OPEN PLAYLIST"],["online","REFRESH ONLINE MUSIC"],["page","OPEN TRACK PAGE"]]){
+    const b=document.createElement("button");b.type="button";b.dataset.mact=act;b.textContent=label;menu.append(b);
+  }
   const open=(x,y)=>{menu.hidden=false;const r=menu.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(x,innerWidth-r.width-8))+"px";menu.style.top=Math.max(8,Math.min(y,innerHeight-r.height-8))+"px"};
   cover.addEventListener("contextmenu",e=>{e.preventDefault();open(e.clientX,e.clientY)});
   cover.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")return;const x=e.clientX,y=e.clientY;lp=setTimeout(()=>open(x,y),500)});
   for(const ev of ["pointerup","pointerleave","pointercancel"])cover.addEventListener(ev,()=>clearTimeout(lp));
-  $("music-skip").addEventListener("click",()=>{menu.hidden=true;skipTrack()});
+  menu.addEventListener("click",e=>{
+    const b=e.target.closest("button[data-mact]");if(!b)return;menu.hidden=true;
+    const act=b.dataset.mact;
+    if(act==="toggle")togglePlayback();
+    else if(act==="next")nextTrack(true);
+    else if(act==="prev")prevTrack();
+    else if(act==="shuffle")shufflePlaylist();
+    else if(act==="playlist")openPlaylist();
+    else if(act==="online")refreshOnlineMusic(true);
+    else if(act==="page"){const t=PLAYLIST[trackIndex];if(t&&t.page){try{window.open(t.page,"_blank","noopener")}catch{}}}
+  });
   document.addEventListener("pointerdown",e=>{if(!menu.hidden&&!menu.contains(e.target))menu.hidden=true},true);
 }
+setTimeout(()=>refreshOnlineMusic(false),1500);
+
 const musicVolumeSlider=$("music-volume"),musicVolumeValue=$("music-volume-value");
 const sfxVolumeSlider=$("sfx-volume"),sfxVolumeValue=$("sfx-volume-value");
 function readSfxVolume(){
