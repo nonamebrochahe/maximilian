@@ -6,7 +6,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Max Click Simulator 99</title>
+<title>Max Click Simulator 99 · ONE FILE v14</title>
 <style>
 @font-face{font-family:"VCR OSD Mono";src:url("VCR_OSD_MONO_1.001.ttf") format("truetype");font-display:swap}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -2950,7 +2950,7 @@ function createLeaderboardUI() {
   authDialog.innerHTML=`<div class="panel-header"><h2 style="font-weight:normal;font-size:20px;margin:0">ACCOUNT</h2><button id="ol-auth-close" type="button" style="font:inherit;border:2px solid #111;background:#fff;padding:5px 10px">X</button></div>
   <div id="ol-account-row"><span id="ol-account-status">NOT SIGNED IN</span><button id="ol-logout" type="button" hidden>SIGN OUT</button></div>
   <form id="ol-login-form"><input id="ol-username" maxlength="20" placeholder="USERNAME (ONLY FOR NEW ACCOUNT)" autocomplete="nickname"><input id="ol-email" type="email" placeholder="EMAIL" autocomplete="email" required><input id="ol-password" type="password" placeholder="PASSWORD (min 6 chars)" minlength="6" autocomplete="current-password" required><div class="ol-auth-actions"><button id="ol-signup" type="button">CREATE ACCOUNT</button><button id="ol-signin" type="button">SIGN IN</button></div></form>
-  <div id="ol-message" role="status">Create an account or sign in to submit your score.</div><button id="ol-cloud-sync" type="button" style="margin-top:8px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #111;background:#fff;color:#111;cursor:pointer">SYNC CLOUD SAVE</button><button id="ol-restore-backup" type="button" style="margin-top:6px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #111;background:#fff;color:#111;cursor:pointer">RESTORE PRE-CLOUD BACKUP</button><button id="ol-reset-account" type="button" style="margin-top:6px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #b00020;background:#fff;color:#b00020;cursor:pointer">RESET MY ACCOUNT (CLOUD+LOCAL)</button>`;
+  <div id="ol-message" role="status">Create an account or sign in to submit your score.</div><div id="ol-build" style="font-size:9px;color:#777;margin-top:6px;letter-spacing:1px">BUILD: ONE-FILE v14</div><button id="ol-cloud-sync" type="button" style="margin-top:8px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #111;background:#fff;color:#111;cursor:pointer">SYNC CLOUD SAVE</button><button id="ol-restore-backup" type="button" style="margin-top:6px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #111;background:#fff;color:#111;cursor:pointer">RESTORE PRE-CLOUD BACKUP</button><button id="ol-reset-account" type="button" style="margin-top:6px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #b00020;background:#fff;color:#b00020;cursor:pointer">RESET MY ACCOUNT (CLOUD+LOCAL)</button>`;
   document.body.append(authDialog);
 const cloudSyncBtn=document.getElementById('ol-cloud-sync');
 if(cloudSyncBtn)cloudSyncBtn.addEventListener('click',()=>{
