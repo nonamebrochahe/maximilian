@@ -4269,7 +4269,7 @@ dlg.innerHTML=`
 </div>
 <div class="adm-sec"><h3>SAVE</h3>
 <div class="adm-row"><button data-act="save">SAVE NOW</button><button data-act="cloud">PUSH CLOUD SAVE</button><button data-act="reset" class="adm-danger">RESET LOCAL SAVE</button></div>
-<div class="adm-row"><button data-act="reset-all" class="adm-danger">RESET ALL PLAYERS</button><button data-act="reset-forecast" class="adm-danger">RESET FORECAST</button></div>
+<div class="adm-row"><button data-act="reset-all" class="adm-danger">RESET ALL + DELETE ACCOUNTS</button><button data-act="delete-everything" class="adm-danger">DELETE EVERYTHING (INCL. ME)</button><button data-act="reset-forecast" class="adm-danger">RESET FORECAST</button></div>
 </div>`;
 document.body.append(dlg);
 
@@ -4555,16 +4555,27 @@ dlg.addEventListener("click",async e=>{
     else if(act==="cloud"){if(typeof csPush==="function"){await csPush();notify("CLOUD","PUSHED")}else notify("CLOUD","NOT READY")}
     else if(act==="reset"){if(confirm("[ADMIN] Delete ALL local progress on this browser?")){try{localStorage.removeItem(STORAGE_KEY);localStorage.removeItem(BACKUP_KEY);localStorage.removeItem(OLD_STORAGE_KEY);localStorage.removeItem("max_click_simulator_bigupdate3")}catch{}location.reload()}}
     else if(act==="reset-all"){
-      if(!confirm("RESET EVERY PLAYER?\n\nThis deletes ALL cloud saves, leaderboard scores, trades, gifts, first editions and global weather. Every account starts over. Accounts stay, progress is gone."))return;
+      if(!confirm("RESET EVERY PLAYER AND DELETE THEIR ACCOUNTS?\n\nThis deletes ALL cloud saves, leaderboard scores, trades, gifts, first editions, global weather AND every other account (profiles + login). Only YOUR admin account stays. Everyone else must sign up again."))return;
       const typed=prompt("Type RESET to confirm:");
       if((typed||"").toUpperCase()!=="RESET")return;
       try{
         const at=await sbRequest("/rest/v1/rpc/admin_reset_all_data",{method:"POST",headers:{Prefer:"return=representation"},body:"{}"});
-        notify("ALL PLAYERS RESET","EVERY ACCOUNT STARTS OVER");
+        notify("ALL PLAYERS + ACCOUNTS DELETED","ONLY YOUR ADMIN ACCOUNT REMAINS");
         const stamp=Array.isArray(at)?at[0]:(typeof at==="string"?at:(at&&at.reset_at?at.reset_at:new Date().toISOString()));
         if(typeof applyGlobalReset==="function")applyGlobalReset(stamp);
         else location.reload();
       }catch(e){notify("RESET FAILED",e&&e.message?e.message:"Run SQL v11 first")}
+    }
+    else if(act==="delete-everything"){
+      if(!confirm("DELETE ABSOLUTELY EVERYTHING?\n\nThis deletes every account INCLUDING YOURS, all logins, profiles and every game save. You will be signed out and the admin account will be gone. You can sign up as zazaboy again afterwards."))return;
+      const typed=prompt("Type DELETE ALL to confirm:");
+      if((typed||"").toUpperCase()!=="DELETE ALL")return;
+      try{
+        const at=await sbRequest("/rest/v1/rpc/admin_delete_everything",{method:"POST",headers:{Prefer:"return=representation"},body:"{}"});
+        const stamp=Array.isArray(at)?at[0]:(typeof at==="string"?at:(at&&at.reset_at?at.reset_at:new Date().toISOString()));
+        if(typeof applyGlobalReset==="function")applyGlobalReset(stamp);
+        else location.reload();
+      }catch(e){notify("DELETE FAILED",e&&e.message?e.message:"Run SQL v11 first")}
     }
     else if(act==="reset-forecast"){
       if(!confirm("Reset the global weather/forecast for every player?"))return;
