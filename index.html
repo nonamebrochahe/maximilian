@@ -1035,6 +1035,7 @@ setTimeout(()=>{if(!done)window.bootFail("timeout")},20000);
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = "max_click_simulator_v3";
 const BACKUP_KEY = "max_click_simulator_v3_backup";
+const LAST_USER_KEY = "max_click_simulator_last_user";
 const OLD_STORAGE_KEY = "max_click_simulator_count";
 const SOUND_STORAGE_KEY = "max_click_simulator_sound";
 const MUSIC_VOLUME_STORAGE_KEY = "max_click_simulator_music_volume";
@@ -1275,6 +1276,7 @@ function getSavedRaw(){
 const FORCE_FRESH_KEY="max_click_simulator_force_fresh";
 const GLOBAL_RESET_KEY="max_click_simulator_global_reset";
 let forceFreshReset=read(FORCE_FRESH_KEY)==="1";
+let skipLocalMerge=false;
 let lastGlobalReset="";
 try{lastGlobalReset=localStorage.getItem(GLOBAL_RESET_KEY)||""}catch{}
 let lastSavedRaw=forceFreshReset?null:getSavedRaw();
@@ -3012,6 +3014,7 @@ if(resetAccountBtn)resetAccountBtn.addEventListener('click',()=>{
           headers:{Authorization:`Bearer ${SB_KEY}`},
           body:JSON.stringify({email,password,data:{username}})
         });
+        resetLocalForFreshAccount(data?.user?.id||null);
         if(data?.access_token && data?.user){
           sbSaveSession(data);
           document.getElementById('ol-username').value='';
@@ -3027,6 +3030,9 @@ if(resetAccountBtn)resetAccountBtn.addEventListener('click',()=>{
           body:JSON.stringify({email,password})
         });
         if(!data?.access_token || !data?.user) throw new Error('Sign-in response did not include a valid session.');
+        const prevUser=read(LAST_USER_KEY);
+        if(prevUser && data.user.id && prevUser!==data.user.id) clearLocalForAccountSwitch(data.user.id);
+        else if(data.user.id) write(LAST_USER_KEY,data.user.id);
         sbSaveSession(data);
         document.getElementById('ol-username').value='';
         onlineMessage('SIGNED IN SUCCESSFULLY.');
@@ -3202,7 +3208,7 @@ async function csPull(quiet=false){
       const beforeInv=state.inventory.slice();
       const beforeClaims=state.achievementClaims.slice();
       const beforeBu={...bu,perks:{...(bu.perks||{})}};
-      const localDirty=localSig()!==lastPushedSig;
+      const localDirty=!skipLocalMerge&&localSig()!==lastPushedSig;
       try{
         const oldRaw=localStorage.getItem('max_click_simulator_pre_cloud_backup')||'';
         const oldParsed=oldRaw?parseSave(oldRaw):null;
@@ -3232,6 +3238,7 @@ async function csPull(quiet=false){
         csStatus('CLOUD SAVE: MERGED LOCAL PROGRESS');
       }
       lastPushedSig=localSig();
+      skipLocalMerge=false;
       csStatus('CLOUD SAVE: LOADED '+state.inventory.length+' MAX · '+new Date().toLocaleTimeString());
       if(!quiet)notify('CLOUD SAVE LOADED','EVERYTHING ON YOUR ACCOUNT IS BACK');
     }else{
@@ -3330,6 +3337,33 @@ async function factoryWipe(){
   try{if(window.caches)caches.keys().then(keys=>Promise.all(keys.map(k=>caches.delete(k)))).catch(()=>{})}catch{}
   try{if(indexedDB.databases)indexedDB.databases().then(dbs=>dbs.forEach(d=>indexedDB.deleteDatabase(d.name))).catch(()=>{})}catch{}
   setTimeout(()=>{try{location.reload()}catch{}},150);
+}
+function resetLocalForFreshAccount(userId){
+  try{
+    const keys=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("max_click_simulator_"))keys.push(k)}
+    for(const k of keys)localStorage.removeItem(k);
+    localStorage.setItem(FORCE_FRESH_KEY,"1");
+    if(userId)localStorage.setItem(LAST_USER_KEY,userId);
+  }catch{}
+  forceFreshReset=true;skipLocalMerge=false;csReady=false;
+  if(csTimer){clearTimeout(csTimer);csTimer=null}
+  state=loadGame("");
+  Object.assign(bu,{q:-1,base:0,done:0,daily:'',streak:0,boss:0,lucky:0,rebirths:0,rp:0,perks:{}});
+  saveBU();restoreMaxImage();unlocked=earned();checkShopUnlocks();saveGame();updateUI();
+  lastPushedSig="";
+}
+function clearLocalForAccountSwitch(userId){
+  try{
+    const keys=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("max_click_simulator_"))keys.push(k)}
+    for(const k of keys)localStorage.removeItem(k);
+    if(userId)localStorage.setItem(LAST_USER_KEY,userId);
+  }catch{}
+  forceFreshReset=false;skipLocalMerge=true;csReady=false;
+  if(csTimer){clearTimeout(csTimer);csTimer=null}
+  state=loadGame("");
+  Object.assign(bu,{q:-1,base:0,done:0,daily:'',streak:0,boss:0,lucky:0,rebirths:0,rp:0,perks:{}});
+  saveBU();restoreMaxImage();unlocked=earned();checkShopUnlocks();saveGame();updateUI();
+  lastPushedSig="";
 }
 async function checkGlobalReset(){
   try{
