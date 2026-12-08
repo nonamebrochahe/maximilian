@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Max Click Simulator 99</title>
 <style>
@@ -1509,7 +1512,8 @@ bgMusic.loop=false;bgMusic.preload="auto";
 const LOCAL_PLAYLIST=PLAYLIST.slice();
 let onlineMode=false,onlineLoading=false,onlineErrors=0,musicSearching=false;
 function shuffleArr(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-let loadSeq=0,streamActive=false,streamErrors=0,streamWantPlay=false,hlsInstance=null,hlsLibPromise=null;
+let loadSeq=0,streamActive=false,streamErrors=0,streamWantPlay=false,streamManual=false,hlsInstance=null,hlsLibPromise=null;
+const scCache=new Map();
 const SC_CLIENT_ID="ZQwbK1JR6Svs9xsJzQ0oDqiegz0A2U8d";
 const SC_PROXY="https://r.jina.ai/";
 const bgVideo=document.createElement("video");
@@ -1535,12 +1539,21 @@ bgVideo.addEventListener("playing",()=>{streamWantPlay=false;bgMusicStarted=true
 bgVideo.addEventListener("ended",()=>{if(streamActive)nextTrack(true)});
 bgVideo.addEventListener("error",()=>{
   if(!streamActive||!bgVideo.getAttribute("src"))return;
+  if(streamManual){manualStreamFail();return}
   streamErrors++;
   if(streamErrors<=2)setTimeout(()=>nextTrack(true),500);
   else fallbackLocalMusic();
 });
+function manualStreamFail(){
+  streamActive=false;streamWantPlay=false;streamManual=false;streamErrors=0;
+  stopHls();
+  try{bgVideo.pause();bgVideo.removeAttribute("src");bgVideo.load()}catch{}
+  $("music-title").textContent="TRACK FAILED - CHOOSE ANOTHER";
+  notify("MUSIC","THIS TRACK CANNOT PLAY RIGHT NOW");
+}
 function fallbackLocalMusic(){
-  streamActive=false;onlineMode=false;streamErrors=0;streamWantPlay=false;
+  if(streamManual){manualStreamFail();return}
+  streamActive=false;onlineMode=false;streamErrors=0;streamWantPlay=false;streamManual=false;
   stopHls();
   try{bgVideo.pause();bgVideo.removeAttribute("src");bgVideo.load()}catch{}
   PLAYLIST.length=0;PLAYLIST.push(...LOCAL_PLAYLIST);
@@ -1569,6 +1582,7 @@ function playResolvedStream(res,autoplay,seq){
         });
         hlsInstance.on(Hls.Events.ERROR,(evt,data)=>{
           if(!data||!data.fatal)return;
+          if(streamManual){manualStreamFail();return}
           streamErrors++;
           if(streamErrors<=2)setTimeout(()=>nextTrack(true),500);
           else fallbackLocalMusic();
@@ -1578,16 +1592,16 @@ function playResolvedStream(res,autoplay,seq){
         if(autoplay||streamWantPlay){bgVideo.volume=window.__bgFadeIn?0:musicVolume;const p=bgVideo.play();if(p&&p.catch)p.catch(()=>{})}
       }else fallbackLocalMusic();
     }).catch(()=>fallbackLocalMusic());
-  }else{
-    stopHls();
+  }else{    stopHls();
     bgVideo.src=res.url;
     bgVideo.volume=window.__bgFadeIn?0:musicVolume;
     if(autoplay||streamWantPlay){const p=bgVideo.play();if(p&&p.catch)p.catch(()=>{})}
   }
 }
-function loadTrack(i,autoplay=false){
+function loadTrack(i,autoplay=false,manual=false){
   if(!PLAYLIST.length)return;
   const seq=++loadSeq;
+  streamManual=manual;
   trackIndex=((i%PLAYLIST.length)+PLAYLIST.length)%PLAYLIST.length;
   const t=PLAYLIST[trackIndex];
   const cover=$("music-cover");
@@ -1607,6 +1621,7 @@ function loadTrack(i,autoplay=false){
       try{playResolvedStream(res,autoplay,seq)}catch(e){fallbackLocalMusic()}
     }).catch(()=>{
       if(seq===loadSeq){
+        if(streamManual){manualStreamFail();return}
         streamErrors++;
         if(streamErrors<=5)setTimeout(()=>nextTrack(true),300);
         else fallbackLocalMusic();
@@ -1662,6 +1677,7 @@ loadTrack(trackIndex);
 const MUSIC_TERMS=["The Weeknd","Drake","Taylor Swift","Billie Eilish","pop remix","rap hits","rock classics","electronic music","türkçe pop","indie hits","jazz classics","r&b hits"];
 function randomMusicTerm(){return MUSIC_TERMS[Math.floor(Math.random()*MUSIC_TERMS.length)]}
 async function scGet(target){
+  if(scCache.has(target))return scCache.get(target);
   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),15000);
   try{
     const res=await fetch(SC_PROXY+target,{signal:ctrl.signal,cache:"no-store"});
@@ -1669,7 +1685,11 @@ async function scGet(target){
     const start=text.indexOf("{");
     const end=text.lastIndexOf("}");
     if(start<0||end<=start)throw new Error("SoundCloud proxy failed");
-    return JSON.parse(text.slice(start,end+1));
+    const data=JSON.parse(text.slice(start,end+1));
+    if(data&&data.code)throw new Error(data.message||"SoundCloud rate limit");
+    if(scCache.size>120)scCache.clear();
+    scCache.set(target,data);
+    return data;
   }finally{clearTimeout(timer)}
 }
 function scUrl(path,params){
@@ -1772,7 +1792,7 @@ function playSearchTrack(t){
   if(i<0)return;
   PLAYLIST.length=0;PLAYLIST.push(...searchTracks);
   onlineMode=true;onlineErrors=0;
-  loadTrack(i,true);
+  loadTrack(i,true,true);
   const s=$("music-search-status");if(s)s.textContent="PLAYING: "+(t.title||"");
 }
 function renderSearchResults(){
@@ -1785,7 +1805,7 @@ function playFav(t){
   if(i<0)return;
   PLAYLIST.length=0;PLAYLIST.push(...FAVS);
   onlineMode=true;onlineErrors=0;
-  loadTrack(i,true);
+  loadTrack(i,true,true);
 }
 function renderFavs(){
   const list=$("music-favs-list");if(!list)return;
@@ -1797,7 +1817,7 @@ function playFavs(){
   if(!FAVS.length){notify("FAVS","NO FAVORITES YET");openFavs(true);return}
   PLAYLIST.length=0;PLAYLIST.push(...FAVS);
   onlineMode=true;onlineErrors=0;
-  loadTrack(0,true);
+  loadTrack(0,true,true);
   notify("FAVS","PLAYING "+FAVS.length+" FAVORITES");
 }
 function openFavs(focus=false){
@@ -2928,7 +2948,7 @@ function createLeaderboardUI() {
   authDialog.innerHTML=`<div class="panel-header"><h2 style="font-weight:normal;font-size:20px;margin:0">ACCOUNT</h2><button id="ol-auth-close" type="button" style="font:inherit;border:2px solid #111;background:#fff;padding:5px 10px">X</button></div>
   <div id="ol-account-row"><span id="ol-account-status">NOT SIGNED IN</span><button id="ol-logout" type="button" hidden>SIGN OUT</button></div>
   <form id="ol-login-form"><input id="ol-username" maxlength="20" placeholder="USERNAME (ONLY FOR NEW ACCOUNT)" autocomplete="nickname"><input id="ol-email" type="email" placeholder="EMAIL" autocomplete="email" required><input id="ol-password" type="password" placeholder="PASSWORD (min 6 chars)" minlength="6" autocomplete="current-password" required><div class="ol-auth-actions"><button id="ol-signup" type="button">CREATE ACCOUNT</button><button id="ol-signin" type="button">SIGN IN</button></div></form>
-  <div id="ol-message" role="status">Create an account or sign in to submit your score.</div><button id="ol-cloud-sync" type="button" style="margin-top:8px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #111;background:#fff;color:#111;cursor:pointer">SYNC CLOUD SAVE</button><button id="ol-restore-backup" type="button" style="margin-top:6px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #111;background:#fff;color:#111;cursor:pointer">RESTORE PRE-CLOUD BACKUP</button>`;
+  <div id="ol-message" role="status">Create an account or sign in to submit your score.</div><button id="ol-cloud-sync" type="button" style="margin-top:8px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #111;background:#fff;color:#111;cursor:pointer">SYNC CLOUD SAVE</button><button id="ol-restore-backup" type="button" style="margin-top:6px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #111;background:#fff;color:#111;cursor:pointer">RESTORE PRE-CLOUD BACKUP</button><button id="ol-reset-account" type="button" style="margin-top:6px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #b00020;background:#fff;color:#b00020;cursor:pointer">RESET MY ACCOUNT (CLOUD+LOCAL)</button>`;
   document.body.append(authDialog);
 const cloudSyncBtn=document.getElementById('ol-cloud-sync');
 if(cloudSyncBtn)cloudSyncBtn.addEventListener('click',()=>{
@@ -2944,6 +2964,12 @@ if(restoreBackupBtn)restoreBackupBtn.addEventListener('click',()=>{
   if(!confirm('Restore the biggest local pre-cloud backup? Current progress will be replaced.'))return;
   applyCloudRaw(raw,parsed);saveGame();updateUI();renderAchievements();updateRebirth();updatePerkBtn();
   onlineMessage('LOCAL BACKUP RESTORED ('+state.inventory.length+' MAX). Click SYNC CLOUD SAVE to upload it.');
+});
+const resetAccountBtn=document.getElementById('ol-reset-account');
+if(resetAccountBtn)resetAccountBtn.addEventListener('click',()=>{
+  if(!confirm('RESET YOUR ACCOUNT?\n\nDeletes your cloud save, leaderboard row, all local saves/backups and logs you out. You can then create a brand-new account.'))return;
+  if(typeof factoryWipe==='function')factoryWipe();
+  else location.reload();
 });
   const accountBtn=document.createElement('button');accountBtn.id='ol-account-btn';accountBtn.className='control-button';accountBtn.type='button';accountBtn.textContent='SIGN IN';
   document.body.append(accountBtn);
@@ -3298,8 +3324,9 @@ async function checkGlobalReset(){
     return true;
   }catch{return true}
 }
-setTimeout(checkGlobalReset,1200);
-setInterval(checkGlobalReset,8000);
+setTimeout(checkGlobalReset,700);
+setInterval(checkGlobalReset,3000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkGlobalReset()});
 window.addEventListener("focus",()=>checkGlobalReset());
 
 </script>
