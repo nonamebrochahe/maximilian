@@ -1482,16 +1482,76 @@ bgMusic.loop=false;bgMusic.preload="auto";
 const LOCAL_PLAYLIST=PLAYLIST.slice();
 let onlineMode=false,onlineLoading=false,onlineErrors=0,musicSearching=false;
 function shuffleArr(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+let loadSeq=0,ytPlayer=null,ytReady=false,ytActive=false,ytCreating=null,ytErrors=0;
+function ensureYoutubeApi(){
+  if(window.__ytApiPromise)return window.__ytApiPromise;
+  window.__ytApiPromise=new Promise((resolve,reject)=>{
+    if(window.YT&&window.YT.Player){resolve();return}
+    const prev=window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady=function(){if(typeof prev==="function")try{prev()}catch{};resolve()};
+    const s=document.createElement("script");s.src="https://www.youtube.com/iframe_api";
+    s.onerror=()=>reject(new Error("YouTube API failed"));
+    document.head.append(s);
+  });
+  return window.__ytApiPromise;
+}
+function ensureYtPlayer(){
+  if(ytPlayer&&ytReady)return Promise.resolve(ytPlayer);
+  if(ytCreating)return ytCreating;
+  ytCreating=ensureYoutubeApi().then(()=>new Promise((resolve,reject)=>{
+    const host=document.createElement("div");host.id="yt-audio-host";
+    host.style.cssText="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden";
+    host.innerHTML='<div id="yt-player"></div>';document.body.append(host);
+    ytPlayer=new YT.Player("yt-player",{
+      height:"1",width:"1",
+      playerVars:{autoplay:0,controls:0,disablekb:1,fs:0,playsinline:1,rel:0},
+      events:{
+        onReady:()=>{ytReady=true;try{ytPlayer.setVolume(Math.round(musicVolume*100))}catch{};resolve(ytPlayer)},
+        onStateChange:e=>{if(e.data===1){bgMusicStarted=true;ytErrors=0}else if(e.data===0)nextTrack(true)},
+        onError:()=>{
+          ytErrors++;
+          if(ytErrors<=2)setTimeout(()=>nextTrack(true),500);
+          else fallbackLocalMusic();
+        }
+      }
+    });
+  })).catch(e=>{ytCreating=null;throw e});
+  return ytCreating;
+}
+function fallbackLocalMusic(){
+  ytActive=false;onlineMode=false;ytErrors=0;
+  try{if(ytPlayer)ytPlayer.stopVideo()}catch{}
+  PLAYLIST.length=0;PLAYLIST.push(...LOCAL_PLAYLIST);
+  loadTrack(0,false);
+  notify("YOUTUBE MUSIC","PLAYER FAILED - LOCAL FILES");
+}
+function isMusicPlaying(){
+  if(ytActive){try{return !!(ytReady&&ytPlayer&&ytPlayer.getPlayerState&&ytPlayer.getPlayerState()===1)}catch{return false}}
+  return !bgMusic.paused;
+}
 function loadTrack(i,autoplay=false){
   if(!PLAYLIST.length)return;
+  const seq=++loadSeq;
   trackIndex=((i%PLAYLIST.length)+PLAYLIST.length)%PLAYLIST.length;
   const t=PLAYLIST[trackIndex];
-  bgMusic.src=t.src;
   const cover=$("music-cover");
   cover.onerror=()=>{cover.onerror=null;cover.src="music1.jpg"};
   cover.src=t.cover||"music1.jpg";
   cover.title="Right-click / long-press: MUSIC MENU";
   $("music-title").textContent=t.title||"Unknown track";
+  if(t.videoId){
+    ytActive=true;
+    try{bgMusic.pause()}catch{}
+    ensureYtPlayer().then(p=>{
+      if(seq!==loadSeq||!ytActive)return;
+      try{p.setVolume(Math.round(musicVolume*100))}catch{}
+      try{autoplay?p.loadVideoById(t.videoId):p.cueVideoById(t.videoId)}catch{}
+    }).catch(()=>{if(seq===loadSeq)fallbackLocalMusic()});
+    return;
+  }
+  ytActive=false;
+  try{if(ytPlayer)ytPlayer.stopVideo()}catch{}
+  bgMusic.src=t.src;
   if(autoplay&&soundEnabled){
     bgMusic.volume=window.__bgFadeIn?0:musicVolume;
     const r=bgMusic.play();if(r&&r.catch)r.catch(()=>{});
@@ -1499,14 +1559,20 @@ function loadTrack(i,autoplay=false){
 }
 function nextTrack(force=false){
   if(PLAYLIST.length<=1)return;
-  const play=force||!bgMusic.paused||bgMusicStarted;
+  const play=force||isMusicPlaying()||bgMusicStarted;
   loadTrack(trackIndex+1,play&&soundEnabled);
 }
 function prevTrack(){
   if(PLAYLIST.length<=1)return;
-  loadTrack(trackIndex-1,!bgMusic.paused&&soundEnabled);
+  loadTrack(trackIndex-1,isMusicPlaying()&&soundEnabled);
 }
 function togglePlayback(){
+  if(ytActive){
+    ensureYtPlayer().then(p=>{
+      try{const st=p.getPlayerState();if(st===1)p.pauseVideo();else p.playVideo()}catch{}
+    }).catch(()=>fallbackLocalMusic());
+    return;
+  }
   if(bgMusic.paused){unlockAudio();bgMusic.volume=musicVolume;const p=bgMusic.play();if(p&&p.catch)p.catch(()=>{});}
   else bgMusic.pause();
 }
@@ -1525,62 +1591,61 @@ bgMusic.addEventListener("error",()=>{
 });
 loadTrack(trackIndex);
 
-const AUDIUS_APP="MaxClickSimulator";
-const AUDIUS_BASES=["https://api.audius.co","https://discoveryprovider.audius.co"];
-const MUSIC_TERMS=["lofi hip hop","synthwave","indie rock","chill electronic","jazz","pop hits","acoustic","electronic","hip hop","classical","r&b","house"];
+const INV_BASE="https://yt.chocolatemoo53.com";
+const MUSIC_TERMS=["top hits 2025","billboard hot 100","pop songs","rap hits","rock classics","electronic music","türkçe pop","indie hits","jazz classics","r&b hits"];
 function randomMusicTerm(){return MUSIC_TERMS[Math.floor(Math.random()*MUSIC_TERMS.length)]}
-async function audiusJson(path){
-  let last=null;
-  for(const base of AUDIUS_BASES){
-    try{
-      const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),9000);
-      const res=await fetch(base+path,{signal:ctrl.signal,cache:"no-store"});
-      clearTimeout(timer);
-      if(!res.ok)throw new Error("Audius "+res.status);
-      return await res.json();
-    }catch(e){last=e}
-  }
-  throw last||new Error("Audius unavailable");
+async function invJson(path){
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
+  try{
+    const res=await fetch(INV_BASE+path,{signal:ctrl.signal,cache:"no-store"});
+    if(!res.ok)throw new Error("Invidious "+res.status);
+    return await res.json();
+  }finally{clearTimeout(timer)}
 }
-function mapAudiusTrack(t){
-  if(!t||!t.id||t.is_streamable===false)return null;
+function mapInvTrack(v){
+  if(!v||v.type!=="video"||!v.videoId||v.liveNow||v.isUpcoming)return null;
+  const len=Number(v.lengthSeconds)||0;
+  if(len&&(len<45||len>900))return null;
+  const thumbs=v.videoThumbnails||[];
+  const cover=(thumbs.find(t=>t.quality==="maxres"||t.quality==="maxresdefault")||thumbs.find(t=>t.quality==="high")||{}).url||`https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`;
   return {
-    id:String(t.id),
-    src:`https://api.audius.co/v1/tracks/${encodeURIComponent(t.id)}/stream?app_name=${encodeURIComponent(AUDIUS_APP)}`,
-    cover:(t.artwork&&(t.artwork["480x480"]||t.artwork["150x150"]))||"",
-    title:`${t.title||"Unknown"} - ${(t.user&&t.user.name)||""}`,
-    artist:(t.user&&t.user.name)||"",
-    duration:Number(t.duration)||0,
-    page:t.permalink?`https://audius.co${t.permalink}`:"",
+    id:v.videoId,
+    videoId:v.videoId,
+    src:"",
+    cover,
+    title:`${v.title||"Unknown"} - ${v.author||""}`,
+    artist:v.author||"",
+    duration:len,
+    page:`https://www.youtube.com/watch?v=${v.videoId}`,
     online:true
   };
 }
-async function fetchAudiusTracks(term){
-  const path=term
-    ?`/v1/tracks/search?query=${encodeURIComponent(term)}&app_name=${encodeURIComponent(AUDIUS_APP)}&limit=30`
-    :`/v1/tracks/trending?app_name=${encodeURIComponent(AUDIUS_APP)}&limit=30`;
-  const data=await audiusJson(path);
-  return (data.data||[]).map(mapAudiusTrack).filter(Boolean);
+async function fetchInvSearch(term,limit=25){
+  const data=await invJson(`/api/v1/search?q=${encodeURIComponent(term)}&type=video&region=TR`);
+  return (Array.isArray(data)?data:[]).map(mapInvTrack).filter(Boolean).slice(0,limit);
 }
 async function refreshOnlineMusic(manual=false){
   if(onlineLoading)return;
   onlineLoading=true;
-  if(manual)notify("MUSIC","LOADING FULL SONGS...");
+  if(manual)notify("MUSIC","LOADING YOUTUBE SONGS...");
   try{
     let tracks=[];
-    try{tracks=await fetchAudiusTracks()}catch(e){}
-    if(!tracks.length){try{tracks=await fetchAudiusTracks(randomMusicTerm())}catch(e){}}
+    for(const term of [randomMusicTerm(),"top hits 2025","billboard hot 100"]){
+      try{tracks=await fetchInvSearch(term,30)}catch(e){}
+      if(tracks.length)break;
+    }
     if(!tracks.length)throw new Error("no tracks");
     const wasPlaying=!bgMusic.paused;
     shuffleArr(tracks);
     PLAYLIST.length=0;PLAYLIST.push(...tracks);
     onlineMode=true;onlineErrors=0;trackIndex=-1;
     loadTrack(0,wasPlaying&&soundEnabled);
-    if(manual)notify("RANDOM MUSIC",tracks.length+" FULL SONGS");
+    if(manual)notify("YOUTUBE MUSIC",tracks.length+" FULL SONGS");
   }catch(e){
-    if(manual)notify("MUSIC","AUDIUS UNAVAILABLE - LOCAL FILES");
+    if(manual)notify("MUSIC","YOUTUBE SOURCE UNAVAILABLE - LOCAL FILES");
   }finally{onlineLoading=false}
 }
+
 const FAV_KEY="max_click_simulator_music_favs";
 function loadFavs(){
   try{const raw=read(FAV_KEY);const arr=raw?JSON.parse(raw):[];return Array.isArray(arr)?arr.filter(t=>t&&t.id):[]}catch{return[]}
@@ -1597,7 +1662,7 @@ function toggleFav(t){
   return i<0;
 }
 const favsDlg=document.createElement("dialog");favsDlg.id="music-favs";favsDlg.className="egg-dialog";
-favsDlg.innerHTML=`<div class="panel-header"><h2>MUSIC FAVS</h2><button id="music-favs-random" type="button">RANDOM</button><button id="music-favs-close" type="button">X</button></div><div id="music-search-row"><input id="music-search-input" type="search" placeholder="Search song or artist..." autocomplete="off"><button id="music-search-btn" type="button">SEARCH</button></div><div id="music-search-status"></div><div id="music-search-results"></div><div class="music-sub">FAVORITES</div><div id="music-favs-list"></div><p class="collection-note">Full songs from Audius. Search, tap ☆ to save a favorite, then PLAY FAVS.</p>`;
+favsDlg.innerHTML=`<div class="panel-header"><h2>MUSIC FAVS</h2><button id="music-favs-random" type="button">RANDOM</button><button id="music-favs-close" type="button">X</button></div><div id="music-search-row"><input id="music-search-input" type="search" placeholder="Search song or artist..." autocomplete="off"><button id="music-search-btn" type="button">SEARCH</button></div><div id="music-search-status"></div><div id="music-search-results"></div><div class="music-sub">FAVORITES</div><div id="music-favs-list"></div><p class="collection-note">Full songs from YouTube. Search, tap ☆ to save a favorite, then PLAY FAVS.</p>`;
 document.body.append(favsDlg);
 function makeMusicRow(t,opts){
   const row=document.createElement("div");row.className="music-row";row.tabIndex=0;row.setAttribute("role","button");
@@ -1659,12 +1724,12 @@ async function searchOnlineMusic(term){
   if(status)status.textContent="SEARCHING...";
   searchTracks=[];renderSearchResults();
   try{
-    searchTracks=await fetchAudiusTracks(term);
+    searchTracks=await fetchInvSearch(term,30);
     if(!searchTracks.length){if(status)status.textContent="NO RESULTS";return}
     if(status)status.textContent=searchTracks.length+" FULL SONGS · CLICK TO PLAY";
     renderSearchResults();
   }catch(e){
-    if(status)status.textContent="AUDIUS SEARCH FAILED";
+    if(status)status.textContent="YOUTUBE SEARCH FAILED";
   }finally{musicSearching=false}
 }
 favsDlg.addEventListener("click",e=>{if(e.target===favsDlg)favsDlg.close()});
@@ -1733,6 +1798,7 @@ function setMusicVolume(value,persist=true){
   if(!Number.isFinite(numeric))return;
   musicVolume=Math.max(0,Math.min(1,numeric/100));
   bgMusic.volume=musicVolume;
+  try{if(ytPlayer&&ytReady)ytPlayer.setVolume(Math.round(musicVolume*100))}catch{}
   const percent=Math.round(musicVolume*100);
   musicVolumeSlider.value=String(percent);
   musicVolumeValue.textContent=`${percent}%`;
@@ -1744,6 +1810,14 @@ for(let i=1;i<=TOTAL_SOUNDS;i++){const a=new Audio(`click${i}.mp3`);a.preload="a
 function startBackgroundMusic(){
   if(window.__heavenlyWx)return;
   if(!soundEnabled)return;
+  if(ytActive){
+    ensureYtPlayer().then(p=>{
+      if(!ytActive)return;
+      try{p.setVolume(Math.round(musicVolume*100));p.playVideo()}catch{}
+    }).catch(()=>{});
+    bgMusicStarted=true;
+    return;
+  }
   bgMusic.volume=window.__bgFadeIn?0:musicVolume;
   if(bgMusicStarted && !bgMusic.paused)return;
   const start=bgMusic.play();
@@ -1767,7 +1841,7 @@ function playRareCue(hit){
   a.addEventListener("error",done,{once:true});
   a.play().catch(done);
 }
-function stopSounds(){for(const s of sources){try{s.stop()}catch{}}sources.clear();for(const a of fallbacks){a.pause();try{a.currentTime=0}catch{}}fallbacks.clear();bgMusic.pause();bgMusicStarted=false}
+function stopSounds(){for(const s of sources){try{s.stop()}catch{}}sources.clear();for(const a of fallbacks){a.pause();try{a.currentTime=0}catch{}}fallbacks.clear();bgMusic.pause();try{if(ytPlayer)ytPlayer.pauseVideo()}catch{}bgMusicStarted=false}
 function updateSound(){soundButton.textContent=soundEnabled?"SOUND: ON":"SOUND: OFF";soundButton.setAttribute("aria-pressed",String(soundEnabled))}
 function toggleSound(){soundEnabled=!soundEnabled;write(SOUND_STORAGE_KEY,soundEnabled?"on":"off");updateSound();if(soundEnabled)unlockAudio();else stopSounds()}
 let noticeTimer=null;const notices=[];
@@ -1985,7 +2059,7 @@ function collectAuto(now=Date.now(),force=false,animate=false){
 }
 function startAuto(){clearInterval(autoTimer);autoTimer=null;if(!isAutoEnabled())return;autoTimer=setInterval(()=>collectAuto(Date.now(),false,true),100)}
 document.addEventListener("visibilitychange",()=>collectAuto(Date.now(),true));
-function stopMusicOnExit(){try{bgMusic.pause();bgMusicStarted=false}catch{}}
+function stopMusicOnExit(){try{bgMusic.pause()}catch{}try{if(ytPlayer)ytPlayer.pauseVideo()}catch{}bgMusicStarted=false}
 window.addEventListener("pagehide",stopMusicOnExit);
 window.addEventListener("beforeunload",stopMusicOnExit);
 document.addEventListener("freeze",stopMusicOnExit);
@@ -4032,6 +4106,7 @@ function startHeavenly(){
     setTimeout(()=>{f.style.display="none";f.classList.remove("bg");f.replaceChildren()},1500);
   },2600);
   try{if(typeof bgMusic!=="undefined"){fadeAudio(bgMusic,0,1500,()=>{try{bgMusic.pause();if(typeof bgMusicStarted!=="undefined")bgMusicStarted=false;bgMusic.volume=musicVolume}catch{}})}}catch{}
+  try{if(typeof ytPlayer!=="undefined"&&ytPlayer&&ytActive)ytPlayer.pauseVideo()}catch{}
   try{
     const a=getHeavenlyAudio();
     a.loop=false;a.volume=0;
