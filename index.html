@@ -3102,6 +3102,16 @@ async function loadOnlineLeaderboard(){
   }
 }
 let onlineSyncTimer=null;
+function isServerResetError(err){
+  const m=String(err&&err.message||err||"");
+  return /server was reset|reload the game|reset.*reload/i.test(m);
+}
+function handleServerResetError(err){
+  if(!isServerResetError(err))return false;
+  try{if(typeof hardLocalReset==="function"){hardLocalReset();return true}}catch{}
+  try{location.reload()}catch{}
+  return true;
+}
 function scheduleOnlineScoreSync(){if(!sbCurrentUser())return;clearTimeout(onlineSyncTimer);onlineSyncTimer=setTimeout(()=>syncOnlineScore().catch(()=>{}),1800)}
 async function syncOnlineScore(){
   if(!sbCurrentUser()){onlineMessage('Sign in first to submit your score.',true);return}
@@ -3122,7 +3132,10 @@ async function syncOnlineScore(){
     });
     onlineMessage(`SYNC SUCCESS — ${leaderboardNumber(total)} MAX · ${leaderboardNumber(rebirths)} REBIRTH.`);
     if(document.getElementById('online-leaderboard')?.open)await loadOnlineLeaderboard();
-  }catch(err){onlineMessage(err.message||'Score sync failed. Run the SQL setup first.',true)}
+  }catch(err){
+    if(handleServerResetError(err))return;
+    onlineMessage(err.message||'Score sync failed. Run the SQL setup first.',true)
+  }
 }
 const _saveGameWithOnline = saveGame;
 saveGame = function(){const result=_saveGameWithOnline();scheduleOnlineScoreSync();return result};
@@ -3253,7 +3266,12 @@ async function csPush(){
       }
     }catch{}
   }
-  await sbRequest(`${CS_TABLE}?on_conflict=user_id`,{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:id,save:lastSavedRaw||JSON.stringify(snapshot()),updated_at:new Date().toISOString(),reset_at:lastGlobalReset||null})});
+  try{
+    await sbRequest(`${CS_TABLE}?on_conflict=user_id`,{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:id,save:lastSavedRaw||JSON.stringify(snapshot()),updated_at:new Date().toISOString(),reset_at:lastGlobalReset||null})});
+  }catch(e){
+    if(handleServerResetError(e))return;
+    throw e;
+  }
   if(fresh){
     forceFreshReset=false;
     try{localStorage.removeItem(FORCE_FRESH_KEY)}catch{}
@@ -3267,7 +3285,10 @@ function csSchedule(){
   if(localSig()===lastPushedSig)return;
   csTimer=setTimeout(()=>{
     csTimer=null;
-    csPush().catch(e=>csStatus('CLOUD SAVE ERROR: '+(e.message||'failed'),true));
+    csPush().catch(e=>{
+      if(handleServerResetError(e))return;
+      csStatus('CLOUD SAVE ERROR: '+(e.message||'failed'),true);
+    });
   },4000);
 }
 const _saveGameCloud=saveGame;
