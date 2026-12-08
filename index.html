@@ -824,6 +824,10 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .music-row .mt{font-size:12px;line-height:1.25;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .music-row .ma{font-size:9px;opacity:.7;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #music-menu button{display:block;width:100%;text-align:left;white-space:nowrap;margin:2px 0}
+#max-hud #music-cover{display:block}
+body.shop-visible #max-hud #music-cover{display:block}
+@media(max-width:760px){#max-hud #music-cover{width:48px;height:48px}}
+@media(min-width:761px) and (max-width:1024px){#max-hud #music-cover{width:56px;height:56px}}
 </style>
 </head>
 <body>
@@ -1482,52 +1486,37 @@ bgMusic.loop=false;bgMusic.preload="auto";
 const LOCAL_PLAYLIST=PLAYLIST.slice();
 let onlineMode=false,onlineLoading=false,onlineErrors=0,musicSearching=false;
 function shuffleArr(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-let loadSeq=0,ytPlayer=null,ytReady=false,ytActive=false,ytCreating=null,ytErrors=0;
-function ensureYoutubeApi(){
-  if(window.__ytApiPromise)return window.__ytApiPromise;
-  window.__ytApiPromise=new Promise((resolve,reject)=>{
-    if(window.YT&&window.YT.Player){resolve();return}
-    const prev=window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady=function(){if(typeof prev==="function")try{prev()}catch{};resolve()};
-    const s=document.createElement("script");s.src="https://www.youtube.com/iframe_api";
-    s.onerror=()=>reject(new Error("YouTube API failed"));
-    document.head.append(s);
-  });
-  return window.__ytApiPromise;
-}
-function ensureYtPlayer(){
-  if(ytPlayer&&ytReady)return Promise.resolve(ytPlayer);
-  if(ytCreating)return ytCreating;
-  ytCreating=ensureYoutubeApi().then(()=>new Promise((resolve,reject)=>{
-    const host=document.createElement("div");host.id="yt-audio-host";
-    host.style.cssText="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden";
-    host.innerHTML='<div id="yt-player"></div>';document.body.append(host);
-    ytPlayer=new YT.Player("yt-player",{
-      height:"1",width:"1",
-      playerVars:{autoplay:0,controls:0,disablekb:1,fs:0,playsinline:1,rel:0},
-      events:{
-        onReady:()=>{ytReady=true;try{ytPlayer.setVolume(Math.round(musicVolume*100))}catch{};resolve(ytPlayer)},
-        onStateChange:e=>{if(e.data===1){bgMusicStarted=true;ytErrors=0}else if(e.data===0)nextTrack(true)},
-        onError:()=>{
-          ytErrors++;
-          if(ytErrors<=2)setTimeout(()=>nextTrack(true),500);
-          else fallbackLocalMusic();
-        }
-      }
-    });
-  })).catch(e=>{ytCreating=null;throw e});
-  return ytCreating;
-}
+let loadSeq=0,streamActive=false,streamErrors=0,streamWantPlay=false;
+const PIPED_BASE="https://pipedapi.ducks.party";
+const bgVideo=document.createElement("video");
+bgVideo.preload="auto";bgVideo.playsInline=true;
+bgVideo.style.cssText="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none";
+document.body.append(bgVideo);
+bgVideo.addEventListener("playing",()=>{streamWantPlay=false;bgMusicStarted=true});
+bgVideo.addEventListener("ended",()=>{if(streamActive)nextTrack(true)});
+bgVideo.addEventListener("error",()=>{
+  if(!streamActive||!bgVideo.getAttribute("src"))return;
+  streamErrors++;
+  if(streamErrors<=2)setTimeout(()=>nextTrack(true),500);
+  else fallbackLocalMusic();
+});
 function fallbackLocalMusic(){
-  ytActive=false;onlineMode=false;ytErrors=0;
-  try{if(ytPlayer)ytPlayer.stopVideo()}catch{}
+  streamActive=false;onlineMode=false;streamErrors=0;streamWantPlay=false;
+  try{bgVideo.pause();bgVideo.removeAttribute("src");bgVideo.load()}catch{}
   PLAYLIST.length=0;PLAYLIST.push(...LOCAL_PLAYLIST);
   loadTrack(0,false);
-  notify("YOUTUBE MUSIC","PLAYER FAILED - LOCAL FILES");
+  notify("YOUTUBE MUSIC","STREAM FAILED - LOCAL FILES");
 }
 function isMusicPlaying(){
-  if(ytActive){try{return !!(ytReady&&ytPlayer&&ytPlayer.getPlayerState&&ytPlayer.getPlayerState()===1)}catch{return false}}
+  if(streamActive){try{return !bgVideo.paused}catch{return false}}
   return !bgMusic.paused;
+}
+async function resolvePipedStream(videoId){
+  const data=await pipedJson(`/streams/${encodeURIComponent(videoId)}`);
+  const vids=(data.videoStreams||[]).filter(v=>v&&v.url&&/^video\/mp4/i.test(v.mimeType||""));
+  const prox=vids.find(v=>v.url.includes("piped-proxy"))||vids[0];
+  if(!prox)throw new Error("No stream");
+  return prox.url;
 }
 function loadTrack(i,autoplay=false){
   if(!PLAYLIST.length)return;
@@ -1540,17 +1529,21 @@ function loadTrack(i,autoplay=false){
   cover.title="Right-click / long-press: MUSIC MENU";
   $("music-title").textContent=t.title||"Unknown track";
   if(t.videoId){
-    ytActive=true;
+    streamActive=true;streamErrors=0;streamWantPlay=!!(autoplay&&soundEnabled);
     try{bgMusic.pause()}catch{}
-    ensureYtPlayer().then(p=>{
-      if(seq!==loadSeq||!ytActive)return;
-      try{p.setVolume(Math.round(musicVolume*100))}catch{}
-      try{autoplay?p.loadVideoById(t.videoId):p.cueVideoById(t.videoId)}catch{}
+    try{bgVideo.pause();bgVideo.removeAttribute("src");bgVideo.load()}catch{}
+    $("music-title").textContent="LOADING: "+(t.title||"Unknown track");
+    resolvePipedStream(t.videoId).then(src=>{
+      if(seq!==loadSeq||!streamActive)return;
+      bgVideo.src=src;
+      bgVideo.volume=window.__bgFadeIn?0:musicVolume;
+      $("music-title").textContent=t.title||"Unknown track";
+      if((autoplay||streamWantPlay)&&soundEnabled){const p=bgVideo.play();if(p&&p.catch)p.catch(()=>{})}
     }).catch(()=>{if(seq===loadSeq)fallbackLocalMusic()});
     return;
   }
-  ytActive=false;
-  try{if(ytPlayer)ytPlayer.stopVideo()}catch{}
+  streamActive=false;streamWantPlay=false;
+  try{bgVideo.pause();bgVideo.removeAttribute("src");bgVideo.load()}catch{}
   bgMusic.src=t.src;
   if(autoplay&&soundEnabled){
     bgMusic.volume=window.__bgFadeIn?0:musicVolume;
@@ -1567,10 +1560,12 @@ function prevTrack(){
   loadTrack(trackIndex-1,isMusicPlaying()&&soundEnabled);
 }
 function togglePlayback(){
-  if(ytActive){
-    ensureYtPlayer().then(p=>{
-      try{const st=p.getPlayerState();if(st===1)p.pauseVideo();else p.playVideo()}catch{}
-    }).catch(()=>fallbackLocalMusic());
+  if(streamActive){
+    try{
+      if(!bgVideo.getAttribute("src")){streamWantPlay=true;return}
+      if(bgVideo.paused){streamWantPlay=true;bgVideo.volume=musicVolume;const p=bgVideo.play();if(p&&p.catch)p.catch(()=>{})}
+      else{streamWantPlay=false;bgVideo.pause()}
+    }catch{}
     return;
   }
   if(bgMusic.paused){unlockAudio();bgMusic.volume=musicVolume;const p=bgMusic.play();if(p&&p.catch)p.catch(()=>{});}
@@ -1591,38 +1586,37 @@ bgMusic.addEventListener("error",()=>{
 });
 loadTrack(trackIndex);
 
-const INV_BASE="https://yt.chocolatemoo53.com";
-const MUSIC_TERMS=["top hits 2025","billboard hot 100","pop songs","rap hits","rock classics","electronic music","türkçe pop","indie hits","jazz classics","r&b hits"];
+const MUSIC_TERMS=["top hits 2026","billboard hot 100","pop songs","rap hits","rock classics","electronic music","türkçe pop","indie hits","jazz classics","r&b hits"];
 function randomMusicTerm(){return MUSIC_TERMS[Math.floor(Math.random()*MUSIC_TERMS.length)]}
-async function invJson(path){
+async function pipedJson(path){
   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
   try{
-    const res=await fetch(INV_BASE+path,{signal:ctrl.signal,cache:"no-store"});
-    if(!res.ok)throw new Error("Invidious "+res.status);
+    const res=await fetch(PIPED_BASE+path,{signal:ctrl.signal,cache:"no-store"});
+    if(!res.ok)throw new Error("Piped "+res.status);
     return await res.json();
   }finally{clearTimeout(timer)}
 }
-function mapInvTrack(v){
-  if(!v||v.type!=="video"||!v.videoId||v.liveNow||v.isUpcoming)return null;
-  const len=Number(v.lengthSeconds)||0;
+function mapPipedTrack(item){
+  if(!item||item.type!=="stream"||!item.url)return null;
+  const id=(item.url.split("v=")[1]||"").split("&")[0];
+  if(!id)return null;
+  const len=Number(item.duration)||0;
   if(len&&(len<45||len>900))return null;
-  const thumbs=v.videoThumbnails||[];
-  const cover=(thumbs.find(t=>t.quality==="maxres"||t.quality==="maxresdefault")||thumbs.find(t=>t.quality==="high")||{}).url||`https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`;
   return {
-    id:v.videoId,
-    videoId:v.videoId,
+    id,
+    videoId:id,
     src:"",
-    cover,
-    title:`${v.title||"Unknown"} - ${v.author||""}`,
-    artist:v.author||"",
+    cover:`https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+    title:`${item.title||"Unknown"} - ${item.uploaderName||""}`,
+    artist:item.uploaderName||"",
     duration:len,
-    page:`https://www.youtube.com/watch?v=${v.videoId}`,
+    page:`https://www.youtube.com/watch?v=${id}`,
     online:true
   };
 }
-async function fetchInvSearch(term,limit=25){
-  const data=await invJson(`/api/v1/search?q=${encodeURIComponent(term)}&type=video&region=TR`);
-  return (Array.isArray(data)?data:[]).map(mapInvTrack).filter(Boolean).slice(0,limit);
+async function fetchPipedSearch(term,limit=25){
+  const data=await pipedJson(`/search?q=${encodeURIComponent(term)}&filter=music_songs`);
+  return (data.items||[]).map(mapPipedTrack).filter(Boolean).slice(0,limit);
 }
 async function refreshOnlineMusic(manual=false){
   if(onlineLoading)return;
@@ -1630,15 +1624,15 @@ async function refreshOnlineMusic(manual=false){
   if(manual)notify("MUSIC","LOADING YOUTUBE SONGS...");
   try{
     let tracks=[];
-    for(const term of [randomMusicTerm(),"top hits 2025","billboard hot 100"]){
-      try{tracks=await fetchInvSearch(term,30)}catch(e){}
+    for(const term of [randomMusicTerm(),"top hits 2026","billboard hot 100"]){
+      try{tracks=await fetchPipedSearch(term,30)}catch(e){}
       if(tracks.length)break;
     }
     if(!tracks.length)throw new Error("no tracks");
-    const wasPlaying=!bgMusic.paused;
+    const wasPlaying=isMusicPlaying();
     shuffleArr(tracks);
     PLAYLIST.length=0;PLAYLIST.push(...tracks);
-    onlineMode=true;onlineErrors=0;trackIndex=-1;
+    onlineMode=true;streamErrors=0;trackIndex=-1;
     loadTrack(0,wasPlaying&&soundEnabled);
     if(manual)notify("YOUTUBE MUSIC",tracks.length+" FULL SONGS");
   }catch(e){
@@ -1724,7 +1718,7 @@ async function searchOnlineMusic(term){
   if(status)status.textContent="SEARCHING...";
   searchTracks=[];renderSearchResults();
   try{
-    searchTracks=await fetchInvSearch(term,30);
+    searchTracks=await fetchPipedSearch(term,30);
     if(!searchTracks.length){if(status)status.textContent="NO RESULTS";return}
     if(status)status.textContent=searchTracks.length+" FULL SONGS · CLICK TO PLAY";
     renderSearchResults();
@@ -1798,7 +1792,7 @@ function setMusicVolume(value,persist=true){
   if(!Number.isFinite(numeric))return;
   musicVolume=Math.max(0,Math.min(1,numeric/100));
   bgMusic.volume=musicVolume;
-  try{if(ytPlayer&&ytReady)ytPlayer.setVolume(Math.round(musicVolume*100))}catch{}
+  try{if(bgVideo)bgVideo.volume=musicVolume}catch{}
   const percent=Math.round(musicVolume*100);
   musicVolumeSlider.value=String(percent);
   musicVolumeValue.textContent=`${percent}%`;
@@ -1810,12 +1804,12 @@ for(let i=1;i<=TOTAL_SOUNDS;i++){const a=new Audio(`click${i}.mp3`);a.preload="a
 function startBackgroundMusic(){
   if(window.__heavenlyWx)return;
   if(!soundEnabled)return;
-  if(ytActive){
-    ensureYtPlayer().then(p=>{
-      if(!ytActive)return;
-      try{p.setVolume(Math.round(musicVolume*100));p.playVideo()}catch{}
-    }).catch(()=>{});
-    bgMusicStarted=true;
+  if(streamActive){
+    streamWantPlay=true;bgMusicStarted=true;
+    if(bgVideo.src){
+      bgVideo.volume=window.__bgFadeIn?0:musicVolume;
+      const p=bgVideo.play();if(p&&p.catch)p.catch(()=>{});
+    }
     return;
   }
   bgMusic.volume=window.__bgFadeIn?0:musicVolume;
@@ -1841,7 +1835,7 @@ function playRareCue(hit){
   a.addEventListener("error",done,{once:true});
   a.play().catch(done);
 }
-function stopSounds(){for(const s of sources){try{s.stop()}catch{}}sources.clear();for(const a of fallbacks){a.pause();try{a.currentTime=0}catch{}}fallbacks.clear();bgMusic.pause();try{if(ytPlayer)ytPlayer.pauseVideo()}catch{}bgMusicStarted=false}
+function stopSounds(){for(const s of sources){try{s.stop()}catch{}}sources.clear();for(const a of fallbacks){a.pause();try{a.currentTime=0}catch{}}fallbacks.clear();bgMusic.pause();streamWantPlay=false;try{if(bgVideo)bgVideo.pause()}catch{}bgMusicStarted=false}
 function updateSound(){soundButton.textContent=soundEnabled?"SOUND: ON":"SOUND: OFF";soundButton.setAttribute("aria-pressed",String(soundEnabled))}
 function toggleSound(){soundEnabled=!soundEnabled;write(SOUND_STORAGE_KEY,soundEnabled?"on":"off");updateSound();if(soundEnabled)unlockAudio();else stopSounds()}
 let noticeTimer=null;const notices=[];
@@ -2059,7 +2053,7 @@ function collectAuto(now=Date.now(),force=false,animate=false){
 }
 function startAuto(){clearInterval(autoTimer);autoTimer=null;if(!isAutoEnabled())return;autoTimer=setInterval(()=>collectAuto(Date.now(),false,true),100)}
 document.addEventListener("visibilitychange",()=>collectAuto(Date.now(),true));
-function stopMusicOnExit(){try{bgMusic.pause()}catch{}try{if(ytPlayer)ytPlayer.pauseVideo()}catch{}bgMusicStarted=false}
+function stopMusicOnExit(){try{bgMusic.pause()}catch{}streamWantPlay=false;try{if(bgVideo)bgVideo.pause()}catch{}bgMusicStarted=false}
 window.addEventListener("pagehide",stopMusicOnExit);
 window.addEventListener("beforeunload",stopMusicOnExit);
 document.addEventListener("freeze",stopMusicOnExit);
@@ -4106,7 +4100,7 @@ function startHeavenly(){
     setTimeout(()=>{f.style.display="none";f.classList.remove("bg");f.replaceChildren()},1500);
   },2600);
   try{if(typeof bgMusic!=="undefined"){fadeAudio(bgMusic,0,1500,()=>{try{bgMusic.pause();if(typeof bgMusicStarted!=="undefined")bgMusicStarted=false;bgMusic.volume=musicVolume}catch{}})}}catch{}
-  try{if(typeof ytPlayer!=="undefined"&&ytPlayer&&ytActive)ytPlayer.pauseVideo()}catch{}
+  try{if(typeof bgVideo!=="undefined"&&bgVideo&&streamActive)bgVideo.pause()}catch{}
   try{
     const a=getHeavenlyAudio();
     a.loop=false;a.volume=0;
