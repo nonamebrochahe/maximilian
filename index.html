@@ -813,6 +813,23 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 @keyframes hFall{0%{transform:translateY(-8vh) rotate(0);opacity:0}12%{opacity:.95}100%{transform:translateY(112vh) rotate(380deg);opacity:0}}
 #wx-card .wx-holy{inset:0;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.95),rgba(255,244,190,.35) 55%,transparent 80%);mix-blend-mode:screen;animation:wxHoly 3s ease-in-out infinite alternate}
 @keyframes wxHoly{from{opacity:.45}to{opacity:.9}}
+
+/* NEW WEATHERS: SAKURA / SANDSTORM / BLOOD MOON */
+#wx-card .wx-sakglow{position:absolute;inset:0;background:radial-gradient(circle at 20% 10%,rgba(255,200,220,.6),transparent 60%),linear-gradient(180deg,rgba(255,190,215,.2),rgba(255,160,195,.14));animation:wxFogBreath 3.5s ease-in-out infinite alternate}
+#wx-card .wx-petal{position:absolute;top:-8%;width:var(--sz,7px);height:var(--sz,7px);background:radial-gradient(circle at 30% 30%,#fff3f7,#ffa6c4);border-radius:80% 0 80% 0;opacity:0;animation:wxPetal var(--dur,5s) linear infinite;animation-delay:var(--dl,0s)}
+@keyframes wxPetal{0%{top:-8%;opacity:0;transform:translateX(0) rotate(0)}12%{opacity:.95}100%{top:104%;opacity:.8;transform:translateX(26px) rotate(420deg)}}
+#wx-card .wx-sandveil{position:absolute;inset:0;background:linear-gradient(180deg,rgba(214,160,92,.38),rgba(176,118,52,.45));animation:wxFogBreath 2.4s ease-in-out infinite alternate}
+#wx-card .wx-sandstreak{position:absolute;left:-60%;width:60%;height:2px;background:linear-gradient(90deg,transparent,rgba(255,226,172,.9),transparent);animation:wxSandRun var(--dur,1.2s) linear infinite;animation-delay:var(--dl,0s)}
+@keyframes wxSandRun{from{transform:translateX(0)}to{transform:translateX(380%)}}
+#wx-card .wx-bloodveil{position:absolute;inset:0;background:radial-gradient(circle at 50% 24%,rgba(255,90,70,.5),rgba(150,10,20,.4) 45%,rgba(40,0,8,.55));animation:wxFogBreath 2.6s ease-in-out infinite alternate}
+#wx-card .wx-bmoon{position:absolute;left:33%;top:6%;width:34%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff9b86,#d4271f 60%,#7a0a10);animation:wxBMoon 3s ease-in-out infinite alternate}
+@keyframes wxBMoon{from{box-shadow:0 0 12px 3px rgba(255,50,40,.55)}to{box-shadow:0 0 28px 9px rgba(255,60,50,.9)}}
+#wx-card .wx-ember{position:absolute;bottom:-4%;width:3px;height:3px;border-radius:50%;background:#ff7a3c;box-shadow:0 0 5px 1px #ff5a2a;opacity:0;animation:wxEmber var(--dur,3s) linear infinite;animation-delay:var(--dl,0s)}
+@keyframes wxEmber{0%{bottom:-4%;opacity:0}15%{opacity:1}100%{bottom:104%;opacity:0;transform:translateX(12px)}}
+#collection-grid .mut-fx.sakura{background:radial-gradient(3px 3px at 25% 20%,#ffd6e4,transparent),radial-gradient(3px 3px at 70% 45%,#ffc2d8,transparent),radial-gradient(3px 3px at 40% 78%,#ffd6e4,transparent),linear-gradient(180deg,rgba(255,200,222,.35),rgba(255,170,200,.18))}
+#collection-grid .mut-fx.sandstorm{background:repeating-linear-gradient(0deg,transparent 0 9px,rgba(255,224,170,.35) 9px 10px),linear-gradient(180deg,rgba(214,160,92,.4),rgba(176,118,52,.45))}
+#collection-grid .mut-fx.bloodmoon{background:radial-gradient(circle at 50% 24%,rgba(255,120,100,.8),rgba(190,20,30,.45) 30%,transparent 60%),linear-gradient(180deg,rgba(60,0,10,.45),rgba(130,10,24,.3));animation:wxFogBreath 3s ease-in-out infinite alternate}
+@media(prefers-reduced-motion:reduce){#wx-card .wx-petal,#wx-card .wx-sandstreak,#wx-card .wx-ember,#wx-card .wx-bmoon{animation:none!important}}
 #collection-grid .mut-fx.heavenly{background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.9),rgba(255,244,190,.28) 60%,transparent 80%);animation:wxHoly 3s ease-in-out infinite alternate}
 </style>
 </head>
@@ -1084,7 +1101,7 @@ function getMaxMeta(id){return MAX_META[id]||(id>=15&&id<=31?{rarity:"LEGENDARY"
 // ===== WEATHER MUTATIONS =====
 // A mutation can only be rolled while its own weather is active, on the EQUIPPED MAX, once per type.
 // Mutations are permanent, stack by multiplication, and a MAX can hold all five.
-const WEATHER_ORDER=["windy","fog","rainy","frozen","stormy","meteor","aurora","snowy","sunny","heatwave","heavenly"];
+const WEATHER_ORDER=["windy","fog","rainy","frozen","stormy","meteor","aurora","snowy","sunny","heatwave","sakura","sandstorm","bloodmoon","heavenly"];
 const WEATHER_DEFS={
   windy: {label:"WINDY", chance:.005, mult:1.25,color:"#5fd1b8",chip:"#b8f1e4"},
   rainy: {label:"RAINY", chance:.004, mult:1.5, color:"#4f8fd9",chip:"#bcd8fb"},
@@ -1096,6 +1113,9 @@ const WEATHER_DEFS={
   snowy:   {label:"SNOWY",   chance:.0035,mult:1.6,color:"#cfe8ff",chip:"#eaf5ff"},
   sunny:   {label:"SUNNY",   chance:.0045,mult:1.3,color:"#ffd34d",chip:"#fff0a8"},
   heatwave:{label:"HEATWAVE",chance:.002, mult:2.2,color:"#ff6a3d",chip:"#ffc2a8"},
+  sakura:    {label:"SAKURA",    chance:.0035,mult:1.6,color:"#ff8fb3",chip:"#ffd3e2"},
+  sandstorm: {label:"SANDSTORM", chance:.0025,mult:1.9,color:"#c98a3d",chip:"#f0d3a0"},
+  bloodmoon: {label:"BLOOD MOON",chance:.0008,mult:4,  color:"#c0151f",chip:"#ff9ea0"},
   // SECRET WEATHER: ultra rare, never shows in the forecast, x50 mutation.
   heavenly:{label:"HEAVENLY",chance:1,mult:50,color:"#fff6c9",chip:"#ffffff"},
   // SHOWERS: they do not roll a normal mutation, they roll a permanent GOLD / RAINBOW tier (see TIER_DEFS).
@@ -1567,7 +1587,7 @@ for(let i=1;i<=TOTAL_SOUNDS;i++){const a=new Audio(`click${i}.mp3`);a.preload="a
 function startBackgroundMusic(){
   if(window.__heavenlyWx)return; // HEAVENLY owns the audio during its weather
   if(!soundEnabled)return;
-  bgMusic.volume=musicVolume;
+  bgMusic.volume=window.__bgFadeIn?0:musicVolume;
   if(bgMusicStarted && !bgMusic.paused)return;
   const start=bgMusic.play();
   if(start && typeof start.catch==="function")start.then(()=>{bgMusicStarted=true}).catch(()=>{});
@@ -2828,7 +2848,13 @@ console.log('ONLINE LEADERBOARD UI READY — separate SIGN UP / SIGN IN with ref
 
 // ===== CLOUD SAVE: signing in loads everything saved on that account; progress is uploaded automatically =====
 // Needs the public.game_saves table + RLS policies from supabase_cloud_save.sql (run it once in the Supabase SQL editor).
-var csReady=false,csTimer=null;
+var csReady=false,csTimer=null,lastPushedSig="";
+function localSig(){
+  try{
+    const inv=state.inventory.map(i=>i.uid+":"+i.id+":"+(Array.isArray(i.m)?i.m.join("+"):"")+":"+(i.t||"")+":"+(i.fe||0)).join("|");
+    return [state.balance,state.total,state.manual,state.bestCombo,state.clickLevel,state.autoLevel,state.equippedUid,(state.achievementClaims||[]).join(","),(state.eggCollection||[]).join(","),bu.rebirths,bu.rp,JSON.stringify(bu.perks||{}),inv].join("~");
+  }catch(e){return ""}
+}
 const CS_TABLE='/rest/v1/game_saves';
 function csStatus(t,err){const row=document.getElementById('ol-account-row');if(!row)return;let el=document.getElementById('cs-status');if(!el){el=document.createElement('div');el.id='cs-status';el.style.cssText='font-size:11px;margin-top:6px';row.after(el)}el.textContent=t;el.style.color=err?'#b00020':'#333'}
 function applyCloudRaw(raw,parsed){
@@ -2875,6 +2901,7 @@ async function csPull(quiet=false){
       const beforeInv=state.inventory.slice();
       const beforeClaims=state.achievementClaims.slice();
       const beforeBu={...bu,perks:{...(bu.perks||{})}};
+      const localDirty=localSig()!==lastPushedSig;
       try{
         const oldRaw=localStorage.getItem('max_click_simulator_pre_cloud_backup')||'';
         const oldParsed=oldRaw?parseSave(oldRaw):null;
@@ -2884,23 +2911,27 @@ async function csPull(quiet=false){
       applyCloudRaw(raw,parsed);
       csReady=true;
       // Cloud can be older than this device: merge local progress/items instead of losing them.
-      let merged=mergeInventoryLists(state.inventory,beforeInv);
-      for(const c of beforeClaims)if(!state.achievementClaims.includes(c)){state.achievementClaims.push(c);merged=true}
-      for(const e of (beforeState.eggCollection||[]))if(!state.eggCollection.includes(e)){state.eggCollection.push(e);merged=true}
-      if(beforeState.balance>state.balance){state.balance=beforeState.balance;merged=true}
-      if(beforeState.total>state.total){state.total=beforeState.total;merged=true}
-      if(beforeState.manual>state.manual){state.manual=beforeState.manual;merged=true}
-      if(beforeState.bestCombo>state.bestCombo){state.bestCombo=beforeState.bestCombo;merged=true}
-      if(beforeState.clickLevel>state.clickLevel){state.clickLevel=beforeState.clickLevel;merged=true}
-      if(beforeState.autoLevel>state.autoLevel){state.autoLevel=beforeState.autoLevel;merged=true}
-      if((beforeBu.rebirths|0)>(bu.rebirths|0)){bu.rebirths=beforeBu.rebirths;merged=true}
-      if((beforeBu.rp|0)>(bu.rp|0)){bu.rp=beforeBu.rp;merged=true}
-      for(const k in beforeBu.perks)if((beforeBu.perks[k]|0)>(bu.perks[k]|0)){bu.perks[k]=beforeBu.perks[k];merged=true}
+      let merged=false;
+      if(localDirty){
+        merged=mergeInventoryLists(state.inventory,beforeInv);
+        for(const c of beforeClaims)if(!state.achievementClaims.includes(c)){state.achievementClaims.push(c);merged=true}
+        for(const e of (beforeState.eggCollection||[]))if(!state.eggCollection.includes(e)){state.eggCollection.push(e);merged=true}
+        if(beforeState.balance>state.balance){state.balance=beforeState.balance;merged=true}
+        if(beforeState.total>state.total){state.total=beforeState.total;merged=true}
+        if(beforeState.manual>state.manual){state.manual=beforeState.manual;merged=true}
+        if(beforeState.bestCombo>state.bestCombo){state.bestCombo=beforeState.bestCombo;merged=true}
+        if(beforeState.clickLevel>state.clickLevel){state.clickLevel=beforeState.clickLevel;merged=true}
+        if(beforeState.autoLevel>state.autoLevel){state.autoLevel=beforeState.autoLevel;merged=true}
+        if((beforeBu.rebirths|0)>(bu.rebirths|0)){bu.rebirths=beforeBu.rebirths;merged=true}
+        if((beforeBu.rp|0)>(bu.rp|0)){bu.rp=beforeBu.rp;merged=true}
+        for(const k in beforeBu.perks)if((beforeBu.perks[k]|0)>(bu.perks[k]|0)){bu.perks[k]=beforeBu.perks[k];merged=true}
+      }
       if(merged){
         if(!state.inventory.some(i=>i.uid===state.equippedUid))restoreMaxImage();
         saveBU();unlocked=earned();checkShopUnlocks();saveGame();updateUI();
         csStatus('CLOUD SAVE: MERGED LOCAL PROGRESS');
       }
+      lastPushedSig=localSig();
       csStatus('CLOUD SAVE: LOADED '+state.inventory.length+' MAX · '+new Date().toLocaleTimeString());
       if(!quiet)notify('CLOUD SAVE LOADED','EVERYTHING ON YOUR ACCOUNT IS BACK');
     }else{
@@ -2925,11 +2956,13 @@ async function csPush(){
     }
   }catch{}
   await sbRequest(`${CS_TABLE}?on_conflict=user_id`,{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:id,save:lastSavedRaw||JSON.stringify(snapshot()),updated_at:new Date().toISOString()})});
+  lastPushedSig=localSig();
   csStatus('CLOUD SAVE: SYNCED '+new Date().toLocaleTimeString());
 }
 function csSchedule(){
   if(!csReady||!sbCurrentUser())return;
   if(csTimer)return; // already scheduled: keep the 4s cloud-save throttle
+  if(localSig()===lastPushedSig)return; // nothing changed locally: do not overwrite the cloud
   csTimer=setTimeout(()=>{
     csTimer=null;
     csPush().catch(e=>csStatus('CLOUD SAVE ERROR: '+(e.message||'failed'),true));
@@ -2965,6 +2998,9 @@ const SCHED={
   snowy: {w:18,min:70,max:120,txt:"#3b7fb5"},
   sunny: {w:18,min:70,max:120,txt:"#c08a00"},
   heatwave:{w:10,min:60,max:100,txt:"#d2491f"},
+  sakura:{w:12,min:60,max:100,txt:"#d6578a"},
+  sandstorm:{w:8,min:60,max:100,txt:"#a8661f"},
+  bloodmoon:{w:2,min:50,max:80,txt:"#a3121c"},
   // RARE: aurora < meteor in rarity order  aurora (rare) > goldshower (rarer) > rainbowshower (rarest)
   meteor:{w:5,  min:50,max:85, txt:"#ff9a4d"},
   aurora:{w:6,  min:60,max:100,txt:"#128a5c"},
@@ -3054,7 +3090,10 @@ const SKY={
   snowy:["rgba(150,180,215,.5)","rgba(196,216,238,.4)","rgba(232,243,252,.3)"],
   sunny:["rgba(255,214,102,.34)","rgba(255,232,150,.24)","rgba(255,246,208,.16)"],
   heatwave:["rgba(255,146,72,.3)","rgba(255,180,104,.21)","rgba(255,220,164,.14)"],
-  heavenly:["rgba(255,252,235,.78)","rgba(255,240,185,.56)","rgba(255,222,140,.36)"],
+  sakura:["rgba(255,196,218,.55)","rgba(255,222,234,.44)","rgba(255,242,247,.34)"],
+  sandstorm:["rgba(150,96,40,.68)","rgba(204,148,76,.58)","rgba(236,194,118,.48)"],
+  bloodmoon:["rgba(28,0,6,.95)","rgba(72,4,14,.9)","rgba(120,14,26,.8)"],
+  heavenly:["rgba(255,253,240,.94)","rgba(255,246,206,.86)","rgba(255,234,164,.74)"],
   goldshower:["rgba(255,170,30,.46)","rgba(255,203,86,.34)","rgba(255,232,150,.26)"],
   rainbowshower:["rgba(84,146,232,.46)","rgba(172,142,236,.32)","rgba(255,192,222,.26)"]
 };
@@ -3068,21 +3107,23 @@ function drawHeavenlyBg(t,lv){
   const cx=W*.5,cy=H*.32,R=Math.max(W,H)*.95;
   bctx.globalCompositeOperation="lighter";
   const g=bctx.createRadialGradient(cx,cy,0,cx,cy,R);
-  g.addColorStop(0,`rgba(255,255,255,${.6*lv})`);
-  g.addColorStop(.3,`rgba(255,250,210,${.34*lv})`);
+  g.addColorStop(0,`rgba(255,255,255,${.95*lv})`);
+  g.addColorStop(.3,`rgba(255,250,210,${.6*lv})`);
   g.addColorStop(1,"rgba(255,230,150,0)");
   bctx.fillStyle=g;bctx.fillRect(0,0,W,H);
   bctx.save();bctx.translate(cx,cy);bctx.rotate(t*.04);
   for(let i=0;i<20;i++){
     bctx.rotate(Math.PI*2/20);
     const rg=bctx.createLinearGradient(0,0,0,R);
-    rg.addColorStop(0,`rgba(255,248,205,${.10*lv})`);
+    rg.addColorStop(0,`rgba(255,248,205,${.17*lv})`);
     rg.addColorStop(1,"rgba(255,248,205,0)");
     bctx.fillStyle=rg;
     bctx.beginPath();bctx.moveTo(-10,0);bctx.lineTo(10,0);bctx.lineTo(80,R);bctx.lineTo(-80,R);bctx.closePath();bctx.fill();
   }
   bctx.restore();
   bctx.globalCompositeOperation="source-over";
+  // soft bright wash over the whole screen (UI stays readable) for the entire weather
+  fctx.fillStyle=`rgba(255,247,214,${(.15*lv).toFixed(3)})`;fctx.fillRect(0,0,W,H);
 }
 
 /* ---------- aurora ---------- */
@@ -3460,6 +3501,7 @@ function setLook(){
     if(s.rainy)parts.push(`brightness(${(1-.1*s.rainy).toFixed(2)}) saturate(${(1+.06*s.rainy).toFixed(2)})`);
     if(s.stormy)parts.push(`brightness(${(1-.2*s.stormy).toFixed(2)}) contrast(${(1+.12*s.stormy).toFixed(2)})`);
     if(s.aurora)parts.push(`saturate(${(1+.25*s.aurora).toFixed(2)})`);
+    if(s.heavenly)parts.push(`brightness(${(1+.14*s.heavenly).toFixed(2)}) saturate(${(1+.08*s.heavenly).toFixed(2)})`);
     if(s.fog)parts.push(`saturate(${(1-.25*s.fog).toFixed(2)}) contrast(${(1-.08*s.fog).toFixed(2)}) brightness(${(1+.05*s.fog).toFixed(2)})`);
     if(s.meteor)parts.push(`contrast(${(1+.08*s.meteor).toFixed(2)}) saturate(${(1+.1*s.meteor).toFixed(2)})`);
     for(const k of ["windy","fog","rainy","frozen","stormy","meteor"])if(s[k]>.3)auras.push(AURA[k]);
@@ -3508,6 +3550,15 @@ function buildFx(k,layer,weather){
   }else if(k==="rainbowshower"){
     layer.append(el("wx-rb-glow"));
     for(let i=0;i<(weather?18:0);i++)layer.append(el("wx-rbdrop",{left:rand(3,96)+"%","--sz":rand(4,8)+"px","--h":Math.floor(rand(0,360)),"--dur":rand(1.2,2.4)+"s","--dl":rand(0,2.4)+"s"}));
+  }else if(k==="sakura"){
+    layer.append(el("wx-sakglow"));
+    for(let i=0;i<(weather?14:7);i++)layer.append(el("wx-petal",{left:rand(2,96)+"%","--sz":rand(5,9)+"px","--dur":rand(3.5,6.5)+"s","--dl":(-rand(0,6))+"s"}));
+  }else if(k==="sandstorm"){
+    layer.append(el("wx-sandveil"));
+    for(let i=0;i<(weather?10:5);i++)layer.append(el("wx-sandstreak",{top:rand(4,96)+"%","--dur":rand(.7,1.5)+"s","--dl":(-rand(0,1.5))+"s"}));
+  }else if(k==="bloodmoon"){
+    layer.append(el("wx-bloodveil"),el("wx-bmoon"));
+    for(let i=0;i<(weather?10:5);i++)layer.append(el("wx-ember",{left:rand(4,96)+"%","--dur":rand(2.4,4.6)+"s","--dl":(-rand(0,4))+"s"}));
   }else if(k==="heavenly"){
     layer.append(el("wx-holy"));
   }
@@ -3588,7 +3639,7 @@ function frameLoop(){
     bctx.clearRect(0,0,W,H);fctx.clearRect(0,0,W,H);
     if(lv>.004&&type){
       drawSky(lv,type);
-      if(type==="aurora")drawAurora(t,dt,lv);else if(type==="sunny"||type==="heatwave")drawSun(t,dt,lv,type==="heatwave");else if(type==="heavenly")drawHeavenlyBg(t,lv);else drawClouds(dt,lv,type);
+      if(type==="aurora")drawAurora(t,dt,lv);else if(type==="sunny"||type==="heatwave")drawSun(t,dt,lv,type==="heatwave");else if(type==="heavenly")drawHeavenlyBg(t,lv);else if(typeof NEWWX!=="undefined"&&NEWWX[type])NEWWX[type](t,dt,lv);else drawClouds(dt,lv,type);
       if(type==="rainy"||type==="stormy")drawRain(dt,lv,type==="stormy");
       if(type==="frozen"){drawSnow(t,dt,lv);fctx.globalAlpha=clamp(lv,0,1)*.9;fctx.drawImage(frost,0,0,W,H);fctx.globalAlpha=1;drawGlints(dt,lv)}
       if(type==="windy"||type==="stormy")drawWind(t,dt,lv,type==="stormy");
@@ -3603,6 +3654,109 @@ function frameLoop(){
     applyCard(t);
   }catch(e){errors++;console.warn("weather fx error",e)}
   if(needLoop())raf=requestAnimationFrame(frameLoop);else endLoop();
+}
+
+
+/* ---------- NEW WEATHERS: SAKURA / SANDSTORM / BLOOD MOON ---------- */
+var PET=[],petSprite=null,SAND=[],BATS=[],EMB=[],NEWWX={sakura:drawSakura,sandstorm:drawSand,bloodmoon:drawBloodMoon};
+function makePetal(){
+  const c=document.createElement("canvas");c.width=24;c.height=24;const g=c.getContext("2d");
+  const gr=g.createLinearGradient(4,4,20,20);gr.addColorStop(0,"#fff0f5");gr.addColorStop(.55,"#ffb7cf");gr.addColorStop(1,"#f07fa6");
+  g.fillStyle=gr;g.beginPath();g.moveTo(12,2);g.bezierCurveTo(23,4,22,17,12,22);g.bezierCurveTo(2,17,1,4,12,2);g.fill();
+  g.strokeStyle="rgba(214,90,130,.45)";g.lineWidth=.8;g.beginPath();g.moveTo(12,5);g.lineTo(12,19);g.stroke();
+  return c;
+}
+function drawSakura(t,dt,lv){
+  bctx.globalCompositeOperation="lighter";
+  const g=bctx.createRadialGradient(W*.25,H*.1,0,W*.25,H*.1,Math.max(W,H)*.9);
+  g.addColorStop(0,`rgba(255,214,228,${.55*lv})`);g.addColorStop(.5,`rgba(255,182,208,${.2*lv})`);g.addColorStop(1,"rgba(255,170,200,0)");
+  bctx.fillStyle=g;bctx.fillRect(0,0,W,H);
+  for(let i=0;i<4;i++){
+    bctx.save();bctx.translate(W*.25,-20);bctx.rotate(.15+i*.2+Math.sin(t*.3+i)*.04);
+    const bg=bctx.createLinearGradient(0,0,0,H*1.3);bg.addColorStop(0,`rgba(255,230,238,${.17*lv})`);bg.addColorStop(1,"rgba(255,230,238,0)");
+    bctx.fillStyle=bg;bctx.beginPath();bctx.moveTo(-10,0);bctx.lineTo(10,0);bctx.lineTo(90,H*1.3);bctx.lineTo(-90,H*1.3);bctx.fill();bctx.restore();
+  }
+  bctx.globalCompositeOperation="source-over";
+  if(!petSprite)petSprite=makePetal();
+  const want=Math.round(Math.min(90,W/14)*lv);
+  for(let i=0;i<want;i++){
+    let p=PET[i];
+    if(!p)p=PET[i]={x:rand(-40,W),y:rand(-H*.3,H),z:Math.random(),ph:rand(0,6.28),rot:rand(0,6.28),vr:rand(-1.6,1.6)};
+    p.y+=(38+62*p.z)*dt;p.x+=(52+34*p.z+Math.sin(t*.9+p.ph)*38+WX.wind*60)*dt;p.rot+=p.vr*dt;
+    if(p.y>H+20||p.x>W+40){p.x=rand(-W*.3,W);p.y=rand(-40,-6)}
+    const s=9+p.z*17;
+    fctx.save();fctx.globalAlpha=(.5+.45*p.z)*Math.min(1,lv*1.4);fctx.translate(p.x,p.y);fctx.rotate(p.rot);
+    fctx.scale(1,.3+.7*Math.abs(Math.cos(t*2.1+p.ph)));fctx.drawImage(petSprite,-s/2,-s/2,s,s);fctx.restore();
+  }
+}
+function drawSand(t,dt,lv){
+  bctx.globalCompositeOperation="lighter";
+  let g=bctx.createRadialGradient(W*.78,H*.16,0,W*.78,H*.16,Math.min(W,H)*.5);
+  g.addColorStop(0,`rgba(255,214,140,${.5*lv})`);g.addColorStop(1,"rgba(255,170,80,0)");
+  bctx.fillStyle=g;bctx.fillRect(0,0,W,H);
+  bctx.globalCompositeOperation="source-over";
+  for(let i=0;i<4;i++){
+    const y=H*(.15+i*.22)+Math.sin(t*.4+i*2)*H*.04,x=((t*(90+i*40)+i*W*.37)%(W*1.6))-W*.3;
+    const gg=bctx.createRadialGradient(x+W*.3,y,0,x+W*.3,y,W*.5);
+    gg.addColorStop(0,`rgba(214,160,92,${.34*lv})`);gg.addColorStop(1,"rgba(214,160,92,0)");
+    bctx.fillStyle=gg;bctx.fillRect(0,y-H*.3,W,H*.6);
+  }
+  const want=Math.round(120*lv),gs=.6+.6*gust(t);
+  fctx.lineCap="round";fctx.strokeStyle="rgb(244,208,150)";fctx.fillStyle="rgb(236,196,138)";
+  for(let i=0;i<want;i++){
+    let d=SAND[i];
+    if(!d)d=SAND[i]={x:rand(0,W),y:rand(0,H),v:rand(500,1300),l:rand(14,70),a:rand(.15,.5),r:Math.random()<.35};
+    d.x+=d.v*gs*dt;d.y+=Math.sin(t*2+i)*14*dt;
+    if(d.x>W+80){d.x=-d.l-rand(0,200);d.y=rand(0,H)}
+    fctx.globalAlpha=d.a*Math.min(1,lv*1.3);
+    if(d.r)fctx.fillRect(d.x,d.y,2.2,2.2);
+    else{fctx.lineWidth=1+d.a*2;fctx.beginPath();fctx.moveTo(d.x-d.l,d.y);fctx.lineTo(d.x,d.y);fctx.stroke()}
+  }
+  fctx.globalAlpha=1;
+  fctx.fillStyle=`rgba(200,140,70,${((.09+.08*gust(t*.7))*lv).toFixed(3)})`;fctx.fillRect(0,0,W,H);
+}
+function drawBloodMoon(t,dt,lv){
+  const cx=W*.5,cy=H*.27,R=Math.min(W,H)*.19,pu=.5+.5*Math.sin(t*.9);
+  bctx.globalCompositeOperation="lighter";
+  let g=bctx.createRadialGradient(cx,cy,R*.8,cx,cy,R*4.2);
+  g.addColorStop(0,`rgba(255,60,50,${(.5+.15*pu)*lv})`);g.addColorStop(.4,`rgba(190,20,30,${.2*lv})`);g.addColorStop(1,"rgba(120,0,10,0)");
+  bctx.fillStyle=g;bctx.fillRect(0,0,W,H);
+  bctx.globalCompositeOperation="source-over";
+  bctx.save();bctx.globalAlpha=lv;
+  g=bctx.createRadialGradient(cx-R*.3,cy-R*.3,R*.1,cx,cy,R);
+  g.addColorStop(0,"#ff8f7a");g.addColorStop(.6,"#d4271f");g.addColorStop(1,"#7a0a10");
+  bctx.fillStyle=g;bctx.beginPath();bctx.arc(cx,cy,R,0,6.283);bctx.fill();bctx.clip();
+  bctx.fillStyle="rgba(90,0,8,.35)";
+  for(const c of [[-.35,-.1,.22],[.3,.25,.28],[.1,-.45,.14],[-.15,.4,.12],[.5,-.2,.1]]){bctx.beginPath();bctx.arc(cx+c[0]*R,cy+c[1]*R,c[2]*R,0,6.283);bctx.fill()}
+  bctx.restore();
+  for(let i=0;i<3;i++){
+    const y=H*(.7+i*.1),gg=bctx.createLinearGradient(0,y-60,0,y+60);
+    gg.addColorStop(0,"rgba(150,10,20,0)");gg.addColorStop(.5,`rgba(150,10,20,${((.16+.06*Math.sin(t*.5+i))*lv).toFixed(3)})`);gg.addColorStop(1,"rgba(150,10,20,0)");
+    bctx.fillStyle=gg;bctx.fillRect(0,y-60,W,120);
+  }
+  // rising embers
+  const n=Math.round(46*lv);
+  for(let i=0;i<n;i++){
+    let e=EMB[i];
+    if(!e)e=EMB[i]={x:rand(0,W),y:rand(0,H),v:rand(25,70),r:rand(1,2.6),ph:rand(0,6.28)};
+    e.y-=e.v*dt;e.x+=Math.sin(t+e.ph)*14*dt;
+    if(e.y<-10){e.y=H+10;e.x=rand(0,W)}
+    fctx.globalAlpha=(.35+.5*Math.abs(Math.sin(t*2+e.ph)))*lv;fctx.fillStyle="#ff7a3c";
+    fctx.beginPath();fctx.arc(e.x,e.y,e.r,0,6.283);fctx.fill();
+  }
+  // bats crossing the sky
+  if(!BATS.length)for(let i=0;i<6;i++)BATS.push({x:rand(0,W),y:rand(H*.08,H*.5),v:rand(70,150),s:rand(9,18),ph:rand(0,6.28),d:Math.random()<.5?1:-1});
+  for(const b of BATS){
+    b.x+=b.v*b.d*dt;if(b.d>0&&b.x>W+60)b.x=-60;if(b.d<0&&b.x<-60)b.x=W+60;
+    const y=b.y+Math.sin(t*1.3+b.ph)*24,f=.6+.4*Math.sin(t*14+b.ph),s=b.s;
+    fctx.save();fctx.globalAlpha=.9*lv;fctx.translate(b.x,y);fctx.scale(b.d,1);fctx.fillStyle="#0a0004";
+    for(const m of [1,-1]){
+      fctx.beginPath();fctx.moveTo(0,0);fctx.quadraticCurveTo(m*s*.7,-s*f,m*s*1.5,-s*.1*f);
+      fctx.quadraticCurveTo(m*s*.9,s*.2,m*s*.5,s*.1);fctx.quadraticCurveTo(m*s*.25,s*.45,0,s*.25);fctx.fill();
+    }
+    fctx.beginPath();fctx.ellipse(0,s*.1,s*.18,s*.3,0,0,6.283);fctx.fill();fctx.restore();
+  }
+  fctx.globalAlpha=1;
 }
 
 function drawSun(t,dt,lv,hot){
@@ -3652,7 +3806,64 @@ function pickWeather(){
   for(const k of keys){r-=SCHED[k].w;if(r<0)return k}
   return keys[0];
 }
-let heavenlyAudio=null,heavenlyTimer=null;
+let heavenlyAudio=null,heavenlyTimer=null,heavenlyFadeTimer=0,heavenlyBgTimer=0;
+const HEAVENLY_FADE_IN=3,HEAVENLY_FADE_OUT=4; // seconds: choir fades in at the start and out at the end of the song
+const heavenlyFade={mode:"idle",t0:0,v0:1,len:2};
+function syncHeavenlyLen(){
+  // HEAVENLY lasts exactly as long as the choir song (same for every player: duration comes from the file)
+  const d=heavenlyAudio&&heavenlyAudio.duration;
+  if(!isFinite(d)||d<5)return;
+  const len=Math.min(Math.ceil(d),285);
+  if(SCHED.heavenly.min!==len||SCHED.heavenly.max!==len){SCHED.heavenly.min=SCHED.heavenly.max=len;try{slotCache.clear()}catch{}}
+}
+function getHeavenlyAudio(){
+  if(!heavenlyAudio){
+    heavenlyAudio=new Audio("choir.mp3");heavenlyAudio.loop=false;heavenlyAudio.preload="auto";
+    heavenlyAudio.addEventListener("loadedmetadata",syncHeavenlyLen);
+  }
+  return heavenlyAudio;
+}
+getHeavenlyAudio();
+function fadeAudio(a,to,ms,done){
+  if(!a){if(done)done();return}
+  const from=a.volume,t0=performance.now();
+  const id=setInterval(()=>{
+    const k=Math.min(1,(performance.now()-t0)/ms);
+    try{a.volume=Math.max(0,Math.min(1,from+(to-from)*k))}catch{}
+    if(k>=1){clearInterval(id);if(done)done()}
+  },40);
+  return id;
+}
+function heavenlyFadeStep(){
+  const a=heavenlyAudio;
+  if(!a){clearInterval(heavenlyFadeTimer);heavenlyFadeTimer=0;return}
+  const now=performance.now();let v=1;
+  if(heavenlyFade.mode==="on"){
+    v=Math.min(1,(now-heavenlyFade.t0)/(HEAVENLY_FADE_IN*1000));
+    const d=a.duration;
+    if(isFinite(d)&&d>0)v=Math.min(v,Math.max(0,(d-a.currentTime)/HEAVENLY_FADE_OUT)); // fade-out near the end of the song
+    if(a.ended){heavenlyFade.mode="idle"}
+  }else if(heavenlyFade.mode==="out"){
+    v=Math.max(0,heavenlyFade.v0*(1-(now-heavenlyFade.t0)/(heavenlyFade.len*1000)));
+    if(v<=0){try{a.pause()}catch{}heavenlyFade.mode="idle"}
+  }
+  try{a.volume=Math.max(0,Math.min(1,v))}catch{}
+  if(heavenlyFade.mode==="idle"){clearInterval(heavenlyFadeTimer);heavenlyFadeTimer=0}
+}
+function heavenlyBgBack(){
+  // normal music returns with a soft fade-in after the choir is gone
+  clearTimeout(heavenlyBgTimer);
+  heavenlyBgTimer=setTimeout(()=>{
+    if(window.__heavenlyWx)return;
+    try{
+      if(typeof soundEnabled!=="undefined"&&!soundEnabled)return;
+      window.__bgFadeIn=true;
+      if(typeof startBackgroundMusic==="function")startBackgroundMusic();
+      bgMusic.volume=0;
+      fadeAudio(bgMusic,musicVolume,3000,()=>{window.__bgFadeIn=false});
+    }catch{window.__bgFadeIn=false}
+  },heavenlyFade.mode==="out"?Math.round(heavenlyFade.len*1000*.6):300);
+}
 function startWeather(type,sec){
   const s=SCHED[type],d=WEATHER_DEFS[type];if(!s)return;
   WX.type=type;WX.phase="on";WX.target=1;WX.last=type;WX.until=performance.now()+(sec||rand(s.min,s.max))*1000;WX.ls=performance.now();WX.dirty=true;
@@ -3710,22 +3921,33 @@ function buildHeavenly(f){
 function startHeavenly(){
   const f=heavenlyOverlay();
   buildHeavenly(f);
-  window.__heavenlyWx=true;
+  window.__heavenlyWx=true;clearTimeout(heavenlyBgTimer);window.__bgFadeIn=false;
   f.style.display="block";f.classList.remove("fade","soft","bg");
   clearTimeout(heavenlyTimer);
   heavenlyTimer=setTimeout(()=>{
     f.classList.add("bg");
     setTimeout(()=>{f.style.display="none";f.classList.remove("bg");f.replaceChildren()},1500);
   },2600);
-  // stop the normal background music while the choir plays
-  try{if(typeof bgMusic!=="undefined"){bgMusic.pause();if(typeof bgMusicStarted!=="undefined")bgMusicStarted=false}}catch{}
+  // normal background music fades out while the choir fades in
+  try{if(typeof bgMusic!=="undefined"){fadeAudio(bgMusic,0,1500,()=>{try{bgMusic.pause();if(typeof bgMusicStarted!=="undefined")bgMusicStarted=false;bgMusic.volume=musicVolume}catch{}})}}catch{}
   try{
-    if(!heavenlyAudio){heavenlyAudio=new Audio("choir.mp3");heavenlyAudio.loop=true;heavenlyAudio.preload="auto"}
-    heavenlyAudio.volume=1;
-    if(typeof soundEnabled==="undefined"||soundEnabled){heavenlyAudio.currentTime=0;const p=heavenlyAudio.play();if(p&&p.catch)p.catch(()=>{})}
+    const a=getHeavenlyAudio();
+    a.loop=false;a.volume=0;
+    heavenlyFade.mode="on";heavenlyFade.t0=performance.now();
+    if(typeof soundEnabled==="undefined"||soundEnabled){
+      const seek=()=>{
+        // joined late / refreshed mid-weather: continue the song where the weather clock is
+        const rem=(WX.until-performance.now())/1000,d=a.duration;
+        a.currentTime=(isFinite(d)&&rem>0&&rem<d-1)?Math.max(0,d-rem):0;
+        const p=a.play();if(p&&p.catch)p.catch(()=>{});
+      };
+      if(a.readyState>=1)seek();else{a.addEventListener("loadedmetadata",seek,{once:true});try{a.load()}catch{}}
+    }
+    clearInterval(heavenlyFadeTimer);heavenlyFadeTimer=setInterval(heavenlyFadeStep,40);
   }catch{}
 }
 function stopHeavenly(){
+  if(!window.__heavenlyWx)return; // nothing to stop (called for every non-heavenly weather too)
   window.__heavenlyWx=false;
   clearTimeout(heavenlyTimer);
   const f=document.getElementById("heavenly-white");
@@ -3733,8 +3955,15 @@ function stopHeavenly(){
     f.classList.add("bg");
     setTimeout(()=>{f.style.display="none";f.classList.remove("bg");f.replaceChildren()},1200);
   }
-  try{if(heavenlyAudio)heavenlyAudio.pause()}catch{}
-  try{if((typeof soundEnabled==="undefined"||soundEnabled)&&typeof startBackgroundMusic==="function")startBackgroundMusic()}catch{}
+  try{
+    const a=heavenlyAudio;
+    if(a&&!a.paused&&!a.ended){
+      // weather left early: choir fades out smoothly instead of cutting
+      heavenlyFade.mode="out";heavenlyFade.t0=performance.now();heavenlyFade.v0=a.volume;heavenlyFade.len=2.5;
+      if(!heavenlyFadeTimer)heavenlyFadeTimer=setInterval(heavenlyFadeStep,40);
+    }else heavenlyFade.mode="idle";
+  }catch{}
+  heavenlyBgBack();
 }
 function updateHud(now){
   // No countdowns, no chances, no "next weather" timer: only the current weather name.
@@ -3768,8 +3997,8 @@ window.setWeather=function(type,sec){
 
 /* ---------- GLOBAL WEATHER TIMELINE: real clock, GMT+3, identical for every player, survives F5 ---------- */
 const TZ_OFF=3*3600e3,SLOT=300e3; // Türkiye has no DST: GMT+3 all year. One 5-minute slot = at most one weather.
-const RARE=new Set(["aurora","meteor","goldshower","rainbowshower"]);
-const TIER_TXT={windy:"COMMON",rainy:"COMMON",fog:"COMMON",snowy:"COMMON",sunny:"COMMON",frozen:"UNCOMMON",stormy:"UNCOMMON",heatwave:"UNCOMMON",meteor:"RARE",aurora:"RARE",goldshower:"VERY RARE",rainbowshower:"RAREST",heavenly:"SECRET"};
+const RARE=new Set(["aurora","meteor","goldshower","rainbowshower","bloodmoon"]);
+const TIER_TXT={windy:"COMMON",rainy:"COMMON",fog:"COMMON",snowy:"COMMON",sunny:"COMMON",sakura:"COMMON",sandstorm:"UNCOMMON",bloodmoon:"RARE",frozen:"UNCOMMON",stormy:"UNCOMMON",heatwave:"UNCOMMON",meteor:"RARE",aurora:"RARE",goldshower:"VERY RARE",rainbowshower:"RAREST",heavenly:"SECRET"};
 const slotCache=new Map();
 function istParts(ms){const d=new Date(ms+TZ_OFF);return{h:d.getUTCHours(),m:d.getUTCMinutes(),dow:d.getUTCDay(),day:Math.floor((ms+TZ_OFF)/864e5)}}
 function slotInfo(i){const p=istParts(i*SLOT),mod=p.h*60+p.m,wk=p.dow>=1&&p.dow<=5;return{win:wk&&mod>=760&&mod<810,morn:mod>=360&&mod<720}} // RARE HOUR Mon-Fri 12:40-13:30 · MORNING 06:00-12:00
@@ -3859,8 +4088,8 @@ console.log("WEATHER SYSTEM READY (real-clock GMT+3 timeline) — windy / rainy 
 (function(){
 "use strict";
 const ADMIN_USERNAME="zazaboy";
-const MUT_KEYS=["windy","fog","rainy","frozen","stormy","meteor","aurora","snowy","sunny","heatwave","heavenly"];
-const MUT_LABELS={windy:"WINDY",fog:"FOGGY",rainy:"RAINY",frozen:"FROZEN",stormy:"STORMY",meteor:"METEOR",aurora:"AURORA",snowy:"SNOWY",sunny:"SUNNY",heatwave:"HEATWAVE",heavenly:"HEAVENLY"};
+const MUT_KEYS=["windy","fog","rainy","frozen","stormy","meteor","aurora","snowy","sunny","heatwave","sakura","sandstorm","bloodmoon","heavenly"];
+const MUT_LABELS={windy:"WINDY",fog:"FOGGY",rainy:"RAINY",frozen:"FROZEN",stormy:"STORMY",meteor:"METEOR",aurora:"AURORA",snowy:"SNOWY",sunny:"SUNNY",heatwave:"HEATWAVE",sakura:"SAKURA",sandstorm:"SANDSTORM",bloodmoon:"BLOOD MOON",heavenly:"HEAVENLY"};
 const WX_TYPES=MUT_KEYS.concat(["goldshower","rainbowshower"]);
 // Only the signed-in "zazaboy" account (or profiles.is_admin) may ever see the button.
 let serverAdmin=false,wxSig="";
@@ -4251,7 +4480,7 @@ setInterval(pollAdminActions,8000);
 /* ===== TRADE MARKET — offer MAX cards + mutations, trade by username ===== */
 (function(){
 "use strict";
-const MUTS=["windy","fog","rainy","frozen","stormy","meteor","aurora","snowy","sunny","heatwave"];
+const MUTS=["windy","fog","rainy","frozen","stormy","meteor","aurora","snowy","sunny","heatwave","sakura","sandstorm","bloodmoon"];
 const gid=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
