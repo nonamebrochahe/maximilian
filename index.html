@@ -6,7 +6,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Max Click Simulator 99 · ONE FILE v14</title>
+<title>Max Click Simulator 99 · ONE FILE v15</title>
 <style>
 @font-face{font-family:"VCR OSD Mono";src:url("VCR_OSD_MONO_1.001.ttf") format("truetype");font-display:swap}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -2950,7 +2950,7 @@ function createLeaderboardUI() {
   authDialog.innerHTML=`<div class="panel-header"><h2 style="font-weight:normal;font-size:20px;margin:0">ACCOUNT</h2><button id="ol-auth-close" type="button" style="font:inherit;border:2px solid #111;background:#fff;padding:5px 10px">X</button></div>
   <div id="ol-account-row"><span id="ol-account-status">NOT SIGNED IN</span><button id="ol-logout" type="button" hidden>SIGN OUT</button></div>
   <form id="ol-login-form"><input id="ol-username" maxlength="20" placeholder="USERNAME (ONLY FOR NEW ACCOUNT)" autocomplete="nickname"><input id="ol-email" type="email" placeholder="EMAIL" autocomplete="email" required><input id="ol-password" type="password" placeholder="PASSWORD (min 6 chars)" minlength="6" autocomplete="current-password" required><div class="ol-auth-actions"><button id="ol-signup" type="button">CREATE ACCOUNT</button><button id="ol-signin" type="button">SIGN IN</button></div></form>
-  <div id="ol-message" role="status">Create an account or sign in to submit your score.</div><div id="ol-build" style="font-size:9px;color:#777;margin-top:6px;letter-spacing:1px">BUILD: ONE-FILE v14</div><button id="ol-cloud-sync" type="button" style="margin-top:8px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #111;background:#fff;color:#111;cursor:pointer">SYNC CLOUD SAVE</button><button id="ol-restore-backup" type="button" style="margin-top:6px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #111;background:#fff;color:#111;cursor:pointer">RESTORE PRE-CLOUD BACKUP</button><button id="ol-reset-account" type="button" style="margin-top:6px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #b00020;background:#fff;color:#b00020;cursor:pointer">RESET MY ACCOUNT (CLOUD+LOCAL)</button>`;
+  <div id="ol-message" role="status">Create an account or sign in to submit your score.</div><div id="ol-build" style="font-size:9px;color:#777;margin-top:6px;letter-spacing:1px">BUILD: ONE-FILE v15</div><button id="ol-cloud-sync" type="button" style="margin-top:8px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #111;background:#fff;color:#111;cursor:pointer">SYNC CLOUD SAVE</button><button id="ol-restore-backup" type="button" style="margin-top:6px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #111;background:#fff;color:#111;cursor:pointer">RESTORE PRE-CLOUD BACKUP</button><button id="ol-reset-account" type="button" style="margin-top:6px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #b00020;background:#fff;color:#b00020;cursor:pointer">RESET MY ACCOUNT (CLOUD+LOCAL)</button>`;
   document.body.append(authDialog);
 const cloudSyncBtn=document.getElementById('ol-cloud-sync');
 if(cloudSyncBtn)cloudSyncBtn.addEventListener('click',()=>{
@@ -3070,12 +3070,22 @@ async function loadOnlineLeaderboard(){
   try{
     const allowed=['total_max','weekly_max','rebirths','collection_count'];
     if(!allowed.includes(leaderboardMode))leaderboardMode='total_max';
-    const rows=await sbRequest(`/rest/v1/leaderboard_scores?select=user_id,total_max,weekly_max,rebirths,collection_count&order=${leaderboardMode}.desc&limit=50`);
+    if(!lastGlobalReset&&typeof ensureResetMarker==="function"){try{await ensureResetMarker()}catch{}}
+    const cols='user_id,total_max,weekly_max,rebirths,collection_count';
+    const after=lastGlobalReset?'&updated_at=gte.'+encodeURIComponent(lastGlobalReset):'';
+    const boardUrl=sel=>`/rest/v1/leaderboard_scores?select=${sel}&order=${leaderboardMode}.desc&limit=50${after}`;
+    let rows;
+    try{rows=await sbRequest(boardUrl(cols+',updated_at'))}
+    catch(e1){try{rows=await sbRequest(boardUrl(cols))}catch(e2){rows=[]}}
+    const note=document.getElementById('ol-note');
+    if(note&&lastGlobalReset){try{note.textContent='BOARD RESET: '+new Date(lastGlobalReset).toLocaleString()+'. Only scores sent after that moment are shown.'}catch{}}
     const user=sbCurrentUser();
     let own=(rows||[]).find(r=>r.user_id===user?.id)||null;
     if(user&&!own){
-      const personal=await sbRequest(`/rest/v1/leaderboard_scores?select=user_id,total_max,weekly_max,rebirths,collection_count&user_id=eq.${encodeURIComponent(user.id)}&limit=1`);
-      own=personal?.[0]||null;
+      try{
+        const personal=await sbRequest(`/rest/v1/leaderboard_scores?select=${cols}&user_id=eq.${encodeURIComponent(user.id)}&limit=1${after}`);
+        own=personal?.[0]||null;
+      }catch{own=null}
     }
     const prof=await sbProfileMap((rows||[]).map(r=>r.user_id));
     const visible=(rows||[]).filter(r=>!prof[r.user_id]?.is_banned);
@@ -4545,7 +4555,7 @@ dlg.innerHTML=`
 </div>
 <div class="adm-sec"><h3>SAVE</h3>
 <div class="adm-row"><button data-act="save">SAVE NOW</button><button data-act="cloud">PUSH CLOUD SAVE</button><button data-act="reset" class="adm-danger">RESET MY DATA (CLOUD+LOCAL)</button></div>
-<div class="adm-row"><button data-act="reset-all" class="adm-danger">RESET ALL + DELETE ACCOUNTS</button><button data-act="delete-everything" class="adm-danger">DELETE EVERYTHING (INCL. ME)</button><button data-act="factory" class="adm-danger">FACTORY WIPE (LOCAL+CLOUD+LOGOUT)</button><button data-act="reset-forecast" class="adm-danger">RESET FORECAST</button></div>
+<div class="adm-row"><button data-act="reset-all" class="adm-danger">RESET ALL + DELETE ACCOUNTS</button><button data-act="delete-everything" class="adm-danger">DELETE EVERYTHING (INCL. ME)</button><button data-act="factory" class="adm-danger">FACTORY WIPE (LOCAL+CLOUD+LOGOUT)</button><button data-act="reset-forecast" class="adm-danger">RESET FORECAST</button><button data-act="clear-board" class="adm-danger">CLEAR LEADERBOARD</button></div>
 </div>`;
 document.body.append(dlg);
 
@@ -4871,6 +4881,17 @@ dlg.addEventListener("click",async e=>{
       if(!confirm("Reset the global weather/forecast for every player?"))return;
       await setGlobalWeather(null,0);
       notify("FORECAST RESET","GLOBAL WEATHER CLEARED FOR EVERYONE");
+    }
+    else if(act==="clear-board"){
+      if(!await admConfirm("CLEAR THE GLOBAL LEADERBOARD?\n\nEvery leaderboard row is deleted for every player. Saves, accounts and progress stay untouched, so the board simply starts empty again."))return;
+      admOut("Clearing the leaderboard…");
+      try{
+        await sbRequest("/rest/v1/rpc/admin_clear_leaderboard",{method:"POST",headers:{Prefer:"return=minimal"},body:"{}"});
+        admOut("LEADERBOARD CLEARED FOR EVERYONE.");
+        notify("LEADERBOARD","CLEARED FOR EVERYONE");
+      }catch(e){
+        admOut("CLEAR FAILED: "+(e&&e.message?e.message:e)+" — run supabase_reset_v12.sql in Supabase, then try again.",true);
+      }
     }
   }catch(err){notify("ADMIN ERROR",err&&err.message?err.message:String(err))}
 });
