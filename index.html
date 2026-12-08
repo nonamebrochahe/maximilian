@@ -2,9 +2,6 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
-<meta http-equiv="Pragma" content="no-cache">
-<meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Max Click Simulator 99</title>
 <style>
@@ -798,15 +795,22 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 #wx-card .wx-sandstreak{position:absolute;left:-60%;width:60%;height:2px;background:linear-gradient(90deg,transparent,rgba(255,226,172,.9),transparent);animation:wxSandRun var(--dur,1.2s) linear infinite;animation-delay:var(--dl,0s)}
 @keyframes wxSandRun{from{transform:translateX(0)}to{transform:translateX(380%)}}
 #wx-card .wx-bloodveil{position:absolute;inset:0;background:radial-gradient(circle at 50% 24%,rgba(255,90,70,.5),rgba(150,10,20,.4) 45%,rgba(40,0,8,.55));animation:wxFogBreath 2.6s ease-in-out infinite alternate}
-
+#wx-card .wx-bmoon{position:absolute;left:33%;top:6%;width:34%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff9b86,#d4271f 60%,#7a0a10);animation:wxBMoon 3s ease-in-out infinite alternate}
+@keyframes wxBMoon{from{box-shadow:0 0 12px 3px rgba(255,50,40,.55)}to{box-shadow:0 0 28px 9px rgba(255,60,50,.9)}}
 #wx-card .wx-ember{position:absolute;bottom:-4%;width:3px;height:3px;border-radius:50%;background:#ff7a3c;box-shadow:0 0 5px 1px #ff5a2a;opacity:0;animation:wxEmber var(--dur,3s) linear infinite;animation-delay:var(--dl,0s)}
 @keyframes wxEmber{0%{bottom:-4%;opacity:0}15%{opacity:1}100%{bottom:104%;opacity:0;transform:translateX(12px)}}
 #collection-grid .mut-fx.sakura{background:radial-gradient(3px 3px at 25% 20%,#ffd6e4,transparent),radial-gradient(3px 3px at 70% 45%,#ffc2d8,transparent),radial-gradient(3px 3px at 40% 78%,#ffd6e4,transparent),linear-gradient(180deg,rgba(255,200,222,.35),rgba(255,170,200,.18))}
 #collection-grid .mut-fx.sandstorm{background:repeating-linear-gradient(0deg,transparent 0 9px,rgba(255,224,170,.35) 9px 10px),linear-gradient(180deg,rgba(214,160,92,.4),rgba(176,118,52,.45))}
 #collection-grid .mut-fx.bloodmoon{background:linear-gradient(180deg,rgba(120,0,18,.18),rgba(190,10,30,.28));box-shadow:inset 0 0 24px 7px rgba(255,45,50,.55),inset 0 0 3px 2px rgba(255,120,120,.55);animation:bmPulse 2.8s ease-in-out infinite alternate}
 @keyframes bmPulse{from{box-shadow:inset 0 0 18px 5px rgba(255,40,45,.42),inset 0 0 2px 1px rgba(255,110,110,.45)}to{box-shadow:inset 0 0 32px 10px rgba(255,55,60,.7),inset 0 0 4px 2px rgba(255,150,150,.7)}}
-
-@media(prefers-reduced-motion:reduce){#wx-card .wx-petal,#wx-card .wx-sandstreak,#wx-card .wx-ember{animation:none!important}}
+.bm-bats{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2}
+.bm-bat{position:absolute;left:-12%;top:var(--y,30%);width:16px;height:8px;background:#160004;border-radius:50% 50% 40% 40%;opacity:0;animation:bmFly var(--d,4s) linear infinite;animation-delay:var(--dl,0s)}
+.bm-bat::before,.bm-bat::after{content:"";position:absolute;top:0;width:10px;height:7px;background:#160004;border-radius:60% 40% 70% 30%}
+.bm-bat::before{left:-8px;transform:rotate(-14deg)}
+.bm-bat::after{right:-8px;transform:rotate(14deg)}
+@keyframes bmFly{0%{left:-12%;transform:translateY(0) rotate(-8deg) scale(.8);opacity:0}12%{opacity:.9}50%{transform:translateY(-9px) rotate(6deg) scale(1)}88%{opacity:.9}100%{left:112%;transform:translateY(5px) rotate(-6deg) scale(1.05);opacity:0}}
+@media(prefers-reduced-motion:reduce){.bm-bat{animation:none!important;display:none}}
+@media(prefers-reduced-motion:reduce){#wx-card .wx-petal,#wx-card .wx-sandstreak,#wx-card .wx-ember,#wx-card .wx-bmoon{animation:none!important}}
 #collection-grid .mut-fx.heavenly{background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.9),rgba(255,244,190,.28) 60%,transparent 80%);animation:wxHoly 3s ease-in-out infinite alternate}
 #music-favs{width:min(620px,calc(100vw - 24px))}
 #music-favs-list{max-height:30vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
@@ -866,26 +870,10 @@ try{
   }
 }catch(e){}
 const KEYS=["max_click_simulator_v3","max_click_simulator_v3_backup","max_click_simulator_count","max_click_simulator_bigupdate3","max_click_simulator_admin_local"];
-function wipe(){
-  try{
-    const drop=[];
-    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&(k.startsWith("max_click_simulator_")||k==="maxNumberAbbrev"))drop.push(k)}
-    for(const k of drop)localStorage.removeItem(k);
-  }catch{}
-}
+function wipe(){try{for(const k of KEYS)localStorage.removeItem(k)}catch{}}
 try{
-  const qs=(location.search||"").toLowerCase();
-  if(qs.indexOf("hardreset")>=0||qs.indexOf("wipe")>=0){
-    try{localStorage.clear();sessionStorage.clear()}catch{}
-    try{localStorage.setItem("max_click_simulator_force_fresh","1")}catch{}
-    try{history.replaceState(null,"",location.pathname)}catch{}
-    location.reload();
-    return;
-  }
-  if(qs.indexOf("reset")>=0){
+  if((location.search||"").toLowerCase().indexOf("reset")>=0){
     wipe();
-    try{localStorage.removeItem("max_click_simulator_supabase_session_v1")}catch{}
-    try{localStorage.setItem("max_click_simulator_force_fresh","1")}catch{}
     try{history.replaceState(null,"",location.pathname)}catch{}
     location.reload();
     return;
@@ -922,7 +910,6 @@ timer=setInterval(()=>{p=Math.min(92,p+2+Math.random()*12);fill.style.width=p+"%
 reset.addEventListener("click",()=>{
   wipe();
   try{localStorage.removeItem("max_click_simulator_supabase_session_v1")}catch{}
-  try{localStorage.setItem("max_click_simulator_force_fresh","1")}catch{}
   location.reload();
 });
 window.__bootWipe=wipe;
@@ -1035,7 +1022,6 @@ setTimeout(()=>{if(!done)window.bootFail("timeout")},20000);
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = "max_click_simulator_v3";
 const BACKUP_KEY = "max_click_simulator_v3_backup";
-const LAST_USER_KEY = "max_click_simulator_last_user";
 const OLD_STORAGE_KEY = "max_click_simulator_count";
 const SOUND_STORAGE_KEY = "max_click_simulator_sound";
 const MUSIC_VOLUME_STORAGE_KEY = "max_click_simulator_music_volume";
@@ -1224,7 +1210,8 @@ const safe = (n, fallback = 0) => isInt(n) && n >= 0 ? n : fallback;
 const asInt = (n,fallback=0) => (typeof n === "number" || (typeof n === "string" && /^\d+$/.test(n))) ? safe(Number(n),fallback) : fallback;
 const plus = (a,b) => Math.min(LIMIT,a+b);
 function read(key){try{return localStorage.getItem(key)}catch{return null}}
-function write(key,value){try{localStorage.setItem(key,String(value));return localStorage.getItem(key)===String(value)}catch(e){return false}}
+var __wiping=false;
+function write(key,value){if(__wiping)return false;try{localStorage.setItem(key,String(value));return localStorage.getItem(key)===String(value)}catch(e){return false}}
 function parseSave(raw){
   try{const s=JSON.parse(raw);return s && typeof s==="object" && !Array.isArray(s) && asInt(s.balance,-1)>=0 ? s:null}catch{return null}
 }
@@ -1276,7 +1263,6 @@ function getSavedRaw(){
 const FORCE_FRESH_KEY="max_click_simulator_force_fresh";
 const GLOBAL_RESET_KEY="max_click_simulator_global_reset";
 let forceFreshReset=read(FORCE_FRESH_KEY)==="1";
-let skipLocalMerge=false;
 let lastGlobalReset="";
 try{lastGlobalReset=localStorage.getItem(GLOBAL_RESET_KEY)||""}catch{}
 let lastSavedRaw=forceFreshReset?null:getSavedRaw();
@@ -1514,8 +1500,7 @@ bgMusic.loop=false;bgMusic.preload="auto";
 const LOCAL_PLAYLIST=PLAYLIST.slice();
 let onlineMode=false,onlineLoading=false,onlineErrors=0,musicSearching=false;
 function shuffleArr(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-let loadSeq=0,streamActive=false,streamErrors=0,streamWantPlay=false,streamManual=false,hlsInstance=null,hlsLibPromise=null;
-const scCache=new Map();
+let loadSeq=0,streamActive=false,streamErrors=0,streamWantPlay=false,hlsInstance=null,hlsLibPromise=null;
 const SC_CLIENT_ID="ZQwbK1JR6Svs9xsJzQ0oDqiegz0A2U8d";
 const SC_PROXY="https://r.jina.ai/";
 const bgVideo=document.createElement("video");
@@ -1541,21 +1526,12 @@ bgVideo.addEventListener("playing",()=>{streamWantPlay=false;bgMusicStarted=true
 bgVideo.addEventListener("ended",()=>{if(streamActive)nextTrack(true)});
 bgVideo.addEventListener("error",()=>{
   if(!streamActive||!bgVideo.getAttribute("src"))return;
-  if(streamManual){manualStreamFail();return}
   streamErrors++;
   if(streamErrors<=2)setTimeout(()=>nextTrack(true),500);
   else fallbackLocalMusic();
 });
-function manualStreamFail(){
-  streamActive=false;streamWantPlay=false;streamManual=false;streamErrors=0;
-  stopHls();
-  try{bgVideo.pause();bgVideo.removeAttribute("src");bgVideo.load()}catch{}
-  $("music-title").textContent="TRACK FAILED - CHOOSE ANOTHER";
-  notify("MUSIC","THIS TRACK CANNOT PLAY RIGHT NOW");
-}
 function fallbackLocalMusic(){
-  if(streamManual){manualStreamFail();return}
-  streamActive=false;onlineMode=false;streamErrors=0;streamWantPlay=false;streamManual=false;
+  streamActive=false;onlineMode=false;streamErrors=0;streamWantPlay=false;
   stopHls();
   try{bgVideo.pause();bgVideo.removeAttribute("src");bgVideo.load()}catch{}
   PLAYLIST.length=0;PLAYLIST.push(...LOCAL_PLAYLIST);
@@ -1584,7 +1560,6 @@ function playResolvedStream(res,autoplay,seq){
         });
         hlsInstance.on(Hls.Events.ERROR,(evt,data)=>{
           if(!data||!data.fatal)return;
-          if(streamManual){manualStreamFail();return}
           streamErrors++;
           if(streamErrors<=2)setTimeout(()=>nextTrack(true),500);
           else fallbackLocalMusic();
@@ -1594,16 +1569,16 @@ function playResolvedStream(res,autoplay,seq){
         if(autoplay||streamWantPlay){bgVideo.volume=window.__bgFadeIn?0:musicVolume;const p=bgVideo.play();if(p&&p.catch)p.catch(()=>{})}
       }else fallbackLocalMusic();
     }).catch(()=>fallbackLocalMusic());
-  }else{    stopHls();
+  }else{
+    stopHls();
     bgVideo.src=res.url;
     bgVideo.volume=window.__bgFadeIn?0:musicVolume;
     if(autoplay||streamWantPlay){const p=bgVideo.play();if(p&&p.catch)p.catch(()=>{})}
   }
 }
-function loadTrack(i,autoplay=false,manual=false){
+function loadTrack(i,autoplay=false){
   if(!PLAYLIST.length)return;
   const seq=++loadSeq;
-  streamManual=manual;
   trackIndex=((i%PLAYLIST.length)+PLAYLIST.length)%PLAYLIST.length;
   const t=PLAYLIST[trackIndex];
   const cover=$("music-cover");
@@ -1623,7 +1598,6 @@ function loadTrack(i,autoplay=false,manual=false){
       try{playResolvedStream(res,autoplay,seq)}catch(e){fallbackLocalMusic()}
     }).catch(()=>{
       if(seq===loadSeq){
-        if(streamManual){manualStreamFail();return}
         streamErrors++;
         if(streamErrors<=5)setTimeout(()=>nextTrack(true),300);
         else fallbackLocalMusic();
@@ -1679,7 +1653,6 @@ loadTrack(trackIndex);
 const MUSIC_TERMS=["The Weeknd","Drake","Taylor Swift","Billie Eilish","pop remix","rap hits","rock classics","electronic music","türkçe pop","indie hits","jazz classics","r&b hits"];
 function randomMusicTerm(){return MUSIC_TERMS[Math.floor(Math.random()*MUSIC_TERMS.length)]}
 async function scGet(target){
-  if(scCache.has(target))return scCache.get(target);
   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),15000);
   try{
     const res=await fetch(SC_PROXY+target,{signal:ctrl.signal,cache:"no-store"});
@@ -1687,11 +1660,7 @@ async function scGet(target){
     const start=text.indexOf("{");
     const end=text.lastIndexOf("}");
     if(start<0||end<=start)throw new Error("SoundCloud proxy failed");
-    const data=JSON.parse(text.slice(start,end+1));
-    if(data&&data.code)throw new Error(data.message||"SoundCloud rate limit");
-    if(scCache.size>120)scCache.clear();
-    scCache.set(target,data);
-    return data;
+    return JSON.parse(text.slice(start,end+1));
   }finally{clearTimeout(timer)}
 }
 function scUrl(path,params){
@@ -1794,7 +1763,7 @@ function playSearchTrack(t){
   if(i<0)return;
   PLAYLIST.length=0;PLAYLIST.push(...searchTracks);
   onlineMode=true;onlineErrors=0;
-  loadTrack(i,true,true);
+  loadTrack(i,true);
   const s=$("music-search-status");if(s)s.textContent="PLAYING: "+(t.title||"");
 }
 function renderSearchResults(){
@@ -1807,7 +1776,7 @@ function playFav(t){
   if(i<0)return;
   PLAYLIST.length=0;PLAYLIST.push(...FAVS);
   onlineMode=true;onlineErrors=0;
-  loadTrack(i,true,true);
+  loadTrack(i,true);
 }
 function renderFavs(){
   const list=$("music-favs-list");if(!list)return;
@@ -1819,7 +1788,7 @@ function playFavs(){
   if(!FAVS.length){notify("FAVS","NO FAVORITES YET");openFavs(true);return}
   PLAYLIST.length=0;PLAYLIST.push(...FAVS);
   onlineMode=true;onlineErrors=0;
-  loadTrack(0,true,true);
+  loadTrack(0,true);
   notify("FAVS","PLAYING "+FAVS.length+" FAVORITES");
 }
 function openFavs(focus=false){
@@ -2375,7 +2344,7 @@ function renderCollection(){
     const rarity=document.createElement("span");rarity.className="collection-rarity-chip r-"+String(meta.rarity).toLowerCase().replace(/[^a-z0-9]+/g,"-");rarity.textContent=String(meta.rarity);picture.append(rarity);
     if(item.fe){const fe=document.createElement("span");fe.className="fe-flag";fe.textContent="FIRST EDITION";picture.append(fe)}
     const muts=itemMutations(item);
-    if(muts.length){button.classList.add("mutated");button.style.borderColor=WEATHER_DEFS[muts[muts.length-1]].color;for(const k of muts){const fx=document.createElement("span");fx.className="mut-fx "+k;fx.setAttribute("aria-hidden","true");picture.append(fx)}}
+    if(muts.length){button.classList.add("mutated");button.style.borderColor=WEATHER_DEFS[muts[muts.length-1]].color;for(const k of muts){const fx=document.createElement("span");fx.className="mut-fx "+k;fx.setAttribute("aria-hidden","true");if(k==="bloodmoon"){const bats=document.createElement("span");bats.className="bm-bats";for(let i=0;i<4;i++){const b=document.createElement("span");b.className="bm-bat";b.style.setProperty("--y",(12+Math.random()*68).toFixed(0)+"%");b.style.setProperty("--d",(3.2+Math.random()*2.8).toFixed(2)+"s");b.style.setProperty("--dl",(-Math.random()*4).toFixed(2)+"s");bats.append(b)}fx.append(bats)}picture.append(fx)}}
     const tier=itemTier(item);
     if(tier){button.classList.add("mutated");button.style.borderColor=TIER_DEFS[tier].color;picture.classList.add("tiered");for(const c of ["t-"+tier,"t-sheen"]){const fx=document.createElement("span");fx.className="mut-fx "+c;fx.setAttribute("aria-hidden","true");picture.append(fx)}}
     const mult=document.createElement("span");mult.className="inventory-mult";mult.textContent=`x${fmtMultShort(itemMultiplier(item))}`;picture.append(mult);
@@ -2836,7 +2805,15 @@ const sbHeaders = (extra={}) => ({
 async function sbReadResponse(response) {
   const raw = await response.text(); let data = null;
   try { data = raw ? JSON.parse(raw) : null; } catch { data = raw; }
-  if (!response.ok) throw new Error(data?.msg || data?.message || data?.error_description || data?.error || `Supabase HTTP ${response.status}`);
+  if (!response.ok) {
+    const msg = data?.msg || data?.message || data?.error_description || data?.error || `Supabase HTTP ${response.status}`;
+    /* v13: the server says this device is from before a reset -> clear it automatically instead of showing a dead-end error */
+    if (/server was reset/i.test(String(msg))) {
+      try { handleServerReset(); } catch {}
+      throw new Error('SERVER WAS RESET — clearing your old local + cloud data, reloading…');
+    }
+    throw new Error(msg);
+  }
   return data;
 }
 async function sbRefreshSession() {
@@ -2950,7 +2927,7 @@ function createLeaderboardUI() {
   authDialog.innerHTML=`<div class="panel-header"><h2 style="font-weight:normal;font-size:20px;margin:0">ACCOUNT</h2><button id="ol-auth-close" type="button" style="font:inherit;border:2px solid #111;background:#fff;padding:5px 10px">X</button></div>
   <div id="ol-account-row"><span id="ol-account-status">NOT SIGNED IN</span><button id="ol-logout" type="button" hidden>SIGN OUT</button></div>
   <form id="ol-login-form"><input id="ol-username" maxlength="20" placeholder="USERNAME (ONLY FOR NEW ACCOUNT)" autocomplete="nickname"><input id="ol-email" type="email" placeholder="EMAIL" autocomplete="email" required><input id="ol-password" type="password" placeholder="PASSWORD (min 6 chars)" minlength="6" autocomplete="current-password" required><div class="ol-auth-actions"><button id="ol-signup" type="button">CREATE ACCOUNT</button><button id="ol-signin" type="button">SIGN IN</button></div></form>
-  <div id="ol-message" role="status">Create an account or sign in to submit your score.</div><button id="ol-cloud-sync" type="button" style="margin-top:8px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #111;background:#fff;color:#111;cursor:pointer">SYNC CLOUD SAVE</button><button id="ol-restore-backup" type="button" style="margin-top:6px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #111;background:#fff;color:#111;cursor:pointer">RESTORE PRE-CLOUD BACKUP</button><button id="ol-reset-account" type="button" style="margin-top:6px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #b00020;background:#fff;color:#b00020;cursor:pointer">RESET MY ACCOUNT (CLOUD+LOCAL)</button>`;
+  <div id="ol-message" role="status">Create an account or sign in to submit your score.</div><button id="ol-cloud-sync" type="button" style="margin-top:8px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #111;background:#fff;color:#111;cursor:pointer">SYNC CLOUD SAVE</button><button id="ol-restore-backup" type="button" style="margin-top:6px;width:100%;font:inherit;font-size:11px;padding:9px;border:2px solid #111;background:#fff;color:#111;cursor:pointer">RESTORE PRE-CLOUD BACKUP</button>`;
   document.body.append(authDialog);
 const cloudSyncBtn=document.getElementById('ol-cloud-sync');
 if(cloudSyncBtn)cloudSyncBtn.addEventListener('click',()=>{
@@ -2966,12 +2943,6 @@ if(restoreBackupBtn)restoreBackupBtn.addEventListener('click',()=>{
   if(!confirm('Restore the biggest local pre-cloud backup? Current progress will be replaced.'))return;
   applyCloudRaw(raw,parsed);saveGame();updateUI();renderAchievements();updateRebirth();updatePerkBtn();
   onlineMessage('LOCAL BACKUP RESTORED ('+state.inventory.length+' MAX). Click SYNC CLOUD SAVE to upload it.');
-});
-const resetAccountBtn=document.getElementById('ol-reset-account');
-if(resetAccountBtn)resetAccountBtn.addEventListener('click',()=>{
-  if(!confirm('RESET YOUR ACCOUNT?\n\nDeletes your cloud save, leaderboard row, all local saves/backups and logs you out. You can then create a brand-new account.'))return;
-  if(typeof factoryWipe==='function')factoryWipe();
-  else location.reload();
 });
   const accountBtn=document.createElement('button');accountBtn.id='ol-account-btn';accountBtn.className='control-button';accountBtn.type='button';accountBtn.textContent='SIGN IN';
   document.body.append(accountBtn);
@@ -3014,7 +2985,6 @@ if(resetAccountBtn)resetAccountBtn.addEventListener('click',()=>{
           headers:{Authorization:`Bearer ${SB_KEY}`},
           body:JSON.stringify({email,password,data:{username}})
         });
-        resetLocalForFreshAccount(data?.user?.id||null);
         if(data?.access_token && data?.user){
           sbSaveSession(data);
           document.getElementById('ol-username').value='';
@@ -3030,16 +3000,17 @@ if(resetAccountBtn)resetAccountBtn.addEventListener('click',()=>{
           body:JSON.stringify({email,password})
         });
         if(!data?.access_token || !data?.user) throw new Error('Sign-in response did not include a valid session.');
-        const prevUser=read(LAST_USER_KEY);
-        if(prevUser && data.user.id && prevUser!==data.user.id) clearLocalForAccountSwitch(data.user.id);
-        else if(data.user.id) write(LAST_USER_KEY,data.user.id);
         sbSaveSession(data);
         document.getElementById('ol-username').value='';
         onlineMessage('SIGNED IN SUCCESSFULLY.');
         try { await syncOnlineScore(); } catch {}
       }
     }catch(err){
-      onlineMessage(err.message||'Authentication failed.',true);
+      let m=err.message||'Authentication failed.';
+      if(action==='signin'&&/invalid login|invalid credentials/i.test(m)){
+        try{if(await fetchServerResetAt())m+=' — If the server was reset, old accounts were deleted. Press SIGN UP to create a new one.'}catch{}
+      }
+      onlineMessage(m,true);
     }finally{
       leaderboardBusy=false;
       updateOnlineAccountUI();
@@ -3070,22 +3041,12 @@ async function loadOnlineLeaderboard(){
   try{
     const allowed=['total_max','weekly_max','rebirths','collection_count'];
     if(!allowed.includes(leaderboardMode))leaderboardMode='total_max';
-    if(!lastGlobalReset&&typeof ensureResetMarker==="function"){try{await ensureResetMarker()}catch{}}
-    const cols='user_id,total_max,weekly_max,rebirths,collection_count';
-    const after=lastGlobalReset?'&updated_at=gte.'+encodeURIComponent(lastGlobalReset):'';
-    const boardUrl=sel=>`/rest/v1/leaderboard_scores?select=${sel}&order=${leaderboardMode}.desc&limit=50${after}`;
-    let rows;
-    try{rows=await sbRequest(boardUrl(cols+',updated_at'))}
-    catch(e1){try{rows=await sbRequest(boardUrl(cols))}catch(e2){rows=[]}}
-    const note=document.getElementById('ol-note');
-    if(note&&lastGlobalReset){try{note.textContent='BOARD RESET: '+new Date(lastGlobalReset).toLocaleString()+'. Only scores sent after that moment are shown.'}catch{}}
+    const rows=await sbRequest(`/rest/v1/leaderboard_scores?select=user_id,total_max,weekly_max,rebirths,collection_count&order=${leaderboardMode}.desc&limit=50`);
     const user=sbCurrentUser();
     let own=(rows||[]).find(r=>r.user_id===user?.id)||null;
     if(user&&!own){
-      try{
-        const personal=await sbRequest(`/rest/v1/leaderboard_scores?select=${cols}&user_id=eq.${encodeURIComponent(user.id)}&limit=1${after}`);
-        own=personal?.[0]||null;
-      }catch{own=null}
+      const personal=await sbRequest(`/rest/v1/leaderboard_scores?select=user_id,total_max,weekly_max,rebirths,collection_count&user_id=eq.${encodeURIComponent(user.id)}&limit=1`);
+      own=personal?.[0]||null;
     }
     const prof=await sbProfileMap((rows||[]).map(r=>r.user_id));
     const visible=(rows||[]).filter(r=>!prof[r.user_id]?.is_banned);
@@ -3118,16 +3079,6 @@ async function loadOnlineLeaderboard(){
   }
 }
 let onlineSyncTimer=null;
-function isServerResetError(err){
-  const m=String(err&&err.message||err||"");
-  return /server was reset|reload the game|reset.*reload/i.test(m);
-}
-function handleServerResetError(err){
-  if(!isServerResetError(err))return false;
-  try{if(typeof hardLocalReset==="function"){hardLocalReset();return true}}catch{}
-  try{location.reload()}catch{}
-  return true;
-}
 function scheduleOnlineScoreSync(){if(!sbCurrentUser())return;clearTimeout(onlineSyncTimer);onlineSyncTimer=setTimeout(()=>syncOnlineScore().catch(()=>{}),1800)}
 async function syncOnlineScore(){
   if(!sbCurrentUser()){onlineMessage('Sign in first to submit your score.',true);return}
@@ -3148,10 +3099,7 @@ async function syncOnlineScore(){
     });
     onlineMessage(`SYNC SUCCESS — ${leaderboardNumber(total)} MAX · ${leaderboardNumber(rebirths)} REBIRTH.`);
     if(document.getElementById('online-leaderboard')?.open)await loadOnlineLeaderboard();
-  }catch(err){
-    if(handleServerResetError(err))return;
-    onlineMessage(err.message||'Score sync failed. Run the SQL setup first.',true)
-  }
+  }catch(err){onlineMessage(err.message||'Score sync failed. Run the SQL setup first.',true)}
 }
 const _saveGameWithOnline = saveGame;
 saveGame = function(){const result=_saveGameWithOnline();scheduleOnlineScoreSync();return result};
@@ -3203,22 +3151,40 @@ function mergeInventoryLists(base,extra){
 async function csPull(quiet=false){
   const id=sbCurrentUser()?.id;if(!id)return;
   if(forceFreshReset){
-    csReady=true;
-    saveGame();
-    lastPushedSig="";
-    return;
+    /* v13: right after a reset wipe. If this account ALREADY has a cloud save written after the reset
+       (e.g. played on another device), load that one instead of overwriting it with an empty save. */
+    let live=false;
+    try{
+      const fr=await sbRequest(`${CS_TABLE}?select=save,reset_at&user_id=eq.${encodeURIComponent(id)}&limit=1`);
+      const frow=fr&&fr[0];
+      if(frow&&frow.save&&lastGlobalReset&&sameReset(frow.reset_at,lastGlobalReset))live=true;
+    }catch{}
+    if(!live){
+      csReady=true;
+      saveGame();
+      lastPushedSig="";
+      return;
+    }
+    forceFreshReset=false;
+    try{localStorage.removeItem(FORCE_FRESH_KEY)}catch{}
   }
   if(typeof checkGlobalReset==="function"&&!(await checkGlobalReset()))return;
   csReady=false;
   try{
-    const rows=await sbRequest(`${CS_TABLE}?select=save&user_id=eq.${encodeURIComponent(id)}&limit=1`);
-    const saved=rows?.[0]?.save,raw=typeof saved==='string'?saved:(saved?JSON.stringify(saved):''),parsed=raw?parseSave(raw):null;
+    const rows=await sbRequest(`${CS_TABLE}?select=save,reset_at&user_id=eq.${encodeURIComponent(id)}&limit=1`);
+    let row=rows&&rows[0];
+    /* v13: a cloud save written BEFORE the last server reset is stale -> delete it (server only removes stale rows), never load it */
+    if(row&&lastServerReset&&!sameReset(row.reset_at,lastServerReset)){
+      try{await wipeMyCloudData()}catch{}
+      row=null;
+    }
+    const saved=row?.save,raw=typeof saved==='string'?saved:(saved?JSON.stringify(saved):''),parsed=raw?parseSave(raw):null;
     if(parsed){
       const beforeState=state;
       const beforeInv=state.inventory.slice();
       const beforeClaims=state.achievementClaims.slice();
       const beforeBu={...bu,perks:{...(bu.perks||{})}};
-      const localDirty=!skipLocalMerge&&localSig()!==lastPushedSig;
+      const localDirty=localSig()!==lastPushedSig;
       try{
         const oldRaw=localStorage.getItem('max_click_simulator_pre_cloud_backup')||'';
         const oldParsed=oldRaw?parseSave(oldRaw):null;
@@ -3248,7 +3214,6 @@ async function csPull(quiet=false){
         csStatus('CLOUD SAVE: MERGED LOCAL PROGRESS');
       }
       lastPushedSig=localSig();
-      skipLocalMerge=false;
       csStatus('CLOUD SAVE: LOADED '+state.inventory.length+' MAX · '+new Date().toLocaleTimeString());
       if(!quiet)notify('CLOUD SAVE LOADED','EVERYTHING ON YOUR ACCOUNT IS BACK');
     }else{
@@ -3259,14 +3224,14 @@ async function csPull(quiet=false){
 async function ensureResetMarker(){
   if(lastGlobalReset)return;
   try{
-    const rows=await sbRequest("/rest/v1/global_state?select=reset_at&id=eq.1&limit=1");
-    const at=rows&&rows[0]&&rows[0].reset_at;
-    if(at){lastGlobalReset=at;try{localStorage.setItem(GLOBAL_RESET_KEY,at)}catch{}}
+    await checkGlobalReset();
+    try{lastGlobalReset=localStorage.getItem(GLOBAL_RESET_KEY)||""}catch{}
   }catch{}
 }
 async function csPush(){
   const id=sbCurrentUser()?.id;if(!csReady||!id)return;
   await ensureResetMarker();
+  if(!lastPushedSig&&typeof checkGlobalReset==="function"&&!(await checkGlobalReset()))return;
   const fresh=forceFreshReset;
   if(!fresh){
     try{
@@ -3283,12 +3248,7 @@ async function csPush(){
       }
     }catch{}
   }
-  try{
-    await sbRequest(`${CS_TABLE}?on_conflict=user_id`,{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:id,save:lastSavedRaw||JSON.stringify(snapshot()),updated_at:new Date().toISOString(),reset_at:lastGlobalReset||null})});
-  }catch(e){
-    if(handleServerResetError(e))return;
-    throw e;
-  }
+  await sbRequest(`${CS_TABLE}?on_conflict=user_id`,{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:id,save:lastSavedRaw||JSON.stringify(snapshot()),updated_at:new Date().toISOString(),reset_at:lastGlobalReset||null})});
   if(fresh){
     forceFreshReset=false;
     try{localStorage.removeItem(FORCE_FRESH_KEY)}catch{}
@@ -3302,10 +3262,7 @@ function csSchedule(){
   if(localSig()===lastPushedSig)return;
   csTimer=setTimeout(()=>{
     csTimer=null;
-    csPush().catch(e=>{
-      if(handleServerResetError(e))return;
-      csStatus('CLOUD SAVE ERROR: '+(e.message||'failed'),true);
-    });
+    csPush().catch(e=>csStatus('CLOUD SAVE ERROR: '+(e.message||'failed'),true));
   },4000);
 }
 const _saveGameCloud=saveGame;
@@ -3314,12 +3271,96 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&csReady&&s
 setInterval(()=>{if(sbCurrentUser()&&csReady&&document.visibilityState==='visible')csPull(true).catch(()=>{})},20000);
 window.addEventListener('focus',()=>{if(sbCurrentUser()&&csReady)setTimeout(()=>csPull(true).catch(()=>{}),700)});
 
-function hardLocalReset(at,dropSession){
+async function sessionStillValid(raw){
+  let t=null;
   try{
-    csReady=false;
-    if(csTimer){clearTimeout(csTimer);csTimer=null}
-    let keep=null;
-    try{if(!dropSession)keep=localStorage.getItem(SB_SESSION_KEY)}catch{}
+    const sess=JSON.parse(raw),ctl=new AbortController();
+    t=setTimeout(()=>ctl.abort(),4000);
+    let r=await fetch(SB_URL+"/auth/v1/user",{headers:{apikey:SB_KEY,Authorization:"Bearer "+sess.access_token},signal:ctl.signal});
+    if(r.ok){clearTimeout(t);return raw}
+    if((r.status===401||r.status===403)&&sess.refresh_token){
+      r=await fetch(SB_URL+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:sess.refresh_token}),signal:ctl.signal});
+      if(r.ok){const fresh=await r.json();clearTimeout(t);if(fresh&&fresh.access_token&&fresh.user)return JSON.stringify(fresh)}
+    }
+  }catch{}
+  if(t)clearTimeout(t);
+  return null;
+}
+/* ===== v13: robust reset handling ===== */
+var lastServerReset="";                      /* newest reset_at the server told us about */
+var RESET_GUARD_KEY="mcs_reset_guard_v13";   /* NOT max_click_simulator_* so the wipe keeps it (stops reload loops) */
+var __resetRecovering=false;
+/* ms-precision compare: the server sends microseconds, JS only has milliseconds */
+function resetMs(x){
+  if(!x)return 0;
+  const t=Date.parse(String(x).replace(/(\.\d{3})\d+/,"$1"));
+  return Number.isFinite(t)?t:0;
+}
+function sameReset(a,b){return !!a&&!!b&&Math.abs(resetMs(a)-resetMs(b))<5}
+/* reads the reset marker with the PUBLIC key only, so a dead / expired / deleted account token can never block it */
+async function fetchServerResetAt(){
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),8000);
+  try{
+    const r=await fetch(SB_URL+"/rest/v1/global_state?select=reset_at&id=eq.1&limit=1",{headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY},signal:ctl.signal});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    const rows=await r.json();
+    return (rows&&rows[0]&&rows[0].reset_at)||"";
+  }finally{clearTimeout(t)}
+}
+/* asks the server to delete THIS account's cloud data that is older than the last reset (never touches newer data) */
+async function wipeMyCloudData(){
+  if(!sbSession||!sbSession.access_token)return false;
+  try{await sbRequest("/rest/v1/rpc/wipe_my_data",{method:"POST",headers:{Prefer:"return=minimal"},body:"{}"});return true}catch{return false}
+}
+async function wipeCloudWithToken(rawSession){
+  try{
+    const sess=JSON.parse(rawSession);
+    if(!sess||!sess.access_token)return;
+    const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),6000);
+    try{await fetch(SB_URL+"/rest/v1/rpc/wipe_my_data",{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+sess.access_token,"Content-Type":"application/json"},body:"{}",signal:ctl.signal})}
+    finally{clearTimeout(t)}
+  }catch{}
+}
+/* called when ANY request comes back "Server was reset. Reload the game." */
+async function handleServerReset(){
+  if(__resetRecovering||__wiping)return;
+  __resetRecovering=true;
+  try{
+    let g={};
+    try{g=JSON.parse(localStorage.getItem(RESET_GUARD_KEY)||"{}")||{}}catch{g={}}
+    const now=Date.now();
+    if(!(now-Number(g.t||0)<60000))g={t:now,n:0};
+    if((g.n|0)>=2){
+      onlineMessage("SERVER WAS RESET but this device could not clear itself. Close the game, open it again and press RESET SAVE.",true);
+      setTimeout(()=>{__resetRecovering=false},60000);
+      return;
+    }
+    let at="";
+    try{at=await fetchServerResetAt()}catch{}
+    if(!at){setTimeout(()=>{__resetRecovering=false},10000);return}
+    g.n=(g.n|0)+1;
+    try{localStorage.setItem(RESET_GUARD_KEY,JSON.stringify(g))}catch{}
+    try{notify("SERVER WAS RESET","CLEARING YOUR OLD LOCAL + CLOUD DATA…")}catch{}
+    lastServerReset=at;
+    await applyGlobalReset(at,"verify");
+  }catch{__resetRecovering=false}
+}
+
+/* mode: true = keep the sign-in, false = sign out, "verify" = keep it only if the account still exists */
+async function hardLocalReset(at,mode){
+  if(__wiping)return;
+  __wiping=true;
+  csReady=false;
+  if(csTimer){clearTimeout(csTimer);csTimer=null}
+  let keep=null;
+  try{
+    keep=localStorage.getItem(SB_SESSION_KEY);
+    if(mode===false)keep=null;
+    else if(keep&&mode==="verify")keep=await sessionStillValid(keep);
+  }catch{keep=null}
+  /* v13: the account still exists -> its old CLOUD data goes too (server only deletes rows older than the reset) */
+  if(keep&&at&&mode!==false)await wipeCloudWithToken(keep);
+  try{
     const keys=[];
     for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("max_click_simulator_"))keys.push(k)}
     for(const k of keys)localStorage.removeItem(k);
@@ -3330,68 +3371,28 @@ function hardLocalReset(at,dropSession){
   try{sessionStorage.clear()}catch{}
   try{location.reload()}catch{}
 }
-function applyGlobalReset(at,dropSession){hardLocalReset(at||new Date().toISOString(),!!dropSession)}
-async function factoryWipe(){
-  try{
-    const u=sbCurrentUser();
-    if(u){
-      await sbRequest(`/rest/v1/game_saves?user_id=eq.${encodeURIComponent(u.id)}`,{method:"DELETE"});
-      await sbRequest(`/rest/v1/leaderboard_scores?user_id=eq.${encodeURIComponent(u.id)}`,{method:"DELETE"});
-    }
-  }catch{}
-  try{
-    localStorage.clear();
-    sessionStorage.clear();
-    localStorage.setItem(FORCE_FRESH_KEY,"1");
-  }catch{}
-  try{if(window.caches)caches.keys().then(keys=>Promise.all(keys.map(k=>caches.delete(k)))).catch(()=>{})}catch{}
-  try{if(indexedDB.databases)indexedDB.databases().then(dbs=>dbs.forEach(d=>indexedDB.deleteDatabase(d.name))).catch(()=>{})}catch{}
-  setTimeout(()=>{try{location.reload()}catch{}},150);
-}
-function resetLocalForFreshAccount(userId){
-  try{
-    const keys=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("max_click_simulator_"))keys.push(k)}
-    for(const k of keys)localStorage.removeItem(k);
-    localStorage.setItem(FORCE_FRESH_KEY,"1");
-    if(userId)localStorage.setItem(LAST_USER_KEY,userId);
-  }catch{}
-  forceFreshReset=true;skipLocalMerge=false;csReady=false;
-  if(csTimer){clearTimeout(csTimer);csTimer=null}
-  state=loadGame("");
-  Object.assign(bu,{q:-1,base:0,done:0,daily:'',streak:0,boss:0,lucky:0,rebirths:0,rp:0,perks:{}});
-  saveBU();restoreMaxImage();unlocked=earned();checkShopUnlocks();saveGame();updateUI();
-  lastPushedSig="";
-}
-function clearLocalForAccountSwitch(userId){
-  try{
-    const keys=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("max_click_simulator_"))keys.push(k)}
-    for(const k of keys)localStorage.removeItem(k);
-    if(userId)localStorage.setItem(LAST_USER_KEY,userId);
-  }catch{}
-  forceFreshReset=false;skipLocalMerge=true;csReady=false;
-  if(csTimer){clearTimeout(csTimer);csTimer=null}
-  state=loadGame("");
-  Object.assign(bu,{q:-1,base:0,done:0,daily:'',streak:0,boss:0,lucky:0,rebirths:0,rp:0,perks:{}});
-  saveBU();restoreMaxImage();unlocked=earned();checkShopUnlocks();saveGame();updateUI();
-  lastPushedSig="";
-}
+function applyGlobalReset(at,mode){return hardLocalReset(at||new Date().toISOString(),mode===undefined?"verify":mode)}
 async function checkGlobalReset(){
-  try{
-    const rows=await sbRequest("/rest/v1/global_state?select=reset_at&id=eq.1&limit=1");
-    const at=rows&&rows[0]&&rows[0].reset_at;
-    if(!at)return true;
-    let seen="";
-    try{seen=localStorage.getItem(GLOBAL_RESET_KEY)||""}catch{}
-    if(!seen||Date.parse(at)>Date.parse(seen)){
-      applyGlobalReset(at);
-      return false;
-    }
-    return true;
-  }catch{return true}
+  if(__wiping)return false;
+  let at="";
+  try{at=await fetchServerResetAt()}catch{return true}   /* offline / server hiccup: do nothing */
+  if(!at)return true;                                    /* the server has never been reset */
+  lastServerReset=at;
+  let seen="";
+  try{seen=localStorage.getItem(GLOBAL_RESET_KEY)||""}catch{}
+  if(sameReset(at,seen)){lastGlobalReset=seen;return true}
+  /* marker missing or DIFFERENT (older or not matching) -> this device is from before the reset */
+  if(!seen){
+    let hasData=true;
+    try{hasData=!!getSavedRaw()||!!localStorage.getItem(SB_SESSION_KEY)}catch{}
+    if(!hasData){lastGlobalReset=at;try{localStorage.setItem(GLOBAL_RESET_KEY,at)}catch{}return true}
+  }
+  try{notify("SERVER WAS RESET","OLD LOCAL + CLOUD DATA IS BEING CLEARED")}catch{}
+  applyGlobalReset(at,"verify");
+  return false;
 }
-setTimeout(checkGlobalReset,700);
-setInterval(checkGlobalReset,3000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkGlobalReset()});
+setTimeout(checkGlobalReset,1200);
+setInterval(checkGlobalReset,8000);
 window.addEventListener("focus",()=>checkGlobalReset());
 
 </script>
@@ -3897,11 +3898,7 @@ function rbReset(d,init){d.x=rand(-W*.1,W*1.1);d.y=init?rand(-H,H):rand(-80,-5);
 
 let lastSig="",curMuts=new Set(),curTier=null,refs={},swayOn=false,lastLook=-9;
 const el=(cls,style)=>{const e=document.createElement("span");e.className=cls;if(style)for(const k in style)k.startsWith("--")?e.style.setProperty(k,style[k]):(e.style[k]=style[k]);return e};
-function cardWeather(){
-  const w=fxOn&&WX.type&&WX.level>.3?WX.type:"";
-  if(w==="bloodmoon"&&!itemMutations(equippedItem()).includes("bloodmoon"))return "";
-  return w;
-}
+function cardWeather(){return fxOn&&WX.type&&WX.level>.3?WX.type:""}
 function strengths(){
   const w=cardWeather(),s={};
   for(const k of WEATHER_ORDER)s[k]=Math.max(curMuts.has(k)?.55:0,w===k?clamp(WX.level,0,1):0);
@@ -3971,7 +3968,7 @@ function buildFx(k,layer,weather){
     layer.append(el("wx-sandveil"));
     for(let i=0;i<(weather?10:5);i++)layer.append(el("wx-sandstreak",{top:rand(4,96)+"%","--dur":rand(.7,1.5)+"s","--dl":(-rand(0,1.5))+"s"}));
   }else if(k==="bloodmoon"){
-    layer.append(el("wx-bloodveil"));
+    layer.append(el("wx-bloodveil"),el("wx-bmoon"));
     for(let i=0;i<(weather?10:5);i++)layer.append(el("wx-ember",{left:rand(4,96)+"%","--dur":rand(2.4,4.6)+"s","--dl":(-rand(0,4))+"s"}));
   }else if(k==="heavenly"){
     layer.append(el("wx-holy"));
@@ -4071,7 +4068,7 @@ function frameLoop(){
 
 
 
-var PET=[],petSprite=null,SAND=[],EMB=[],NEWWX={sakura:drawSakura,sandstorm:drawSand,bloodmoon:drawBloodMoon};
+var PET=[],petSprite=null,SAND=[],BATS=[],EMB=[],NEWWX={sakura:drawSakura,sandstorm:drawSand,bloodmoon:drawBloodMoon};
 function makePetal(){
   const c=document.createElement("canvas");c.width=24;c.height=24;const g=c.getContext("2d");
   const gr=g.createLinearGradient(4,4,20,20);gr.addColorStop(0,"#fff0f5");gr.addColorStop(.55,"#ffb7cf");gr.addColorStop(1,"#f07fa6");
@@ -4135,6 +4132,13 @@ function drawBloodMoon(t,dt,lv){
   g.addColorStop(0,`rgba(255,60,50,${(.5+.15*pu)*lv})`);g.addColorStop(.4,`rgba(190,20,30,${.2*lv})`);g.addColorStop(1,"rgba(120,0,10,0)");
   bctx.fillStyle=g;bctx.fillRect(0,0,W,H);
   bctx.globalCompositeOperation="source-over";
+  bctx.save();bctx.globalAlpha=lv;
+  g=bctx.createRadialGradient(cx-R*.3,cy-R*.3,R*.1,cx,cy,R);
+  g.addColorStop(0,"#ff8f7a");g.addColorStop(.6,"#d4271f");g.addColorStop(1,"#7a0a10");
+  bctx.fillStyle=g;bctx.beginPath();bctx.arc(cx,cy,R,0,6.283);bctx.fill();bctx.clip();
+  bctx.fillStyle="rgba(90,0,8,.35)";
+  for(const c of [[-.35,-.1,.22],[.3,.25,.28],[.1,-.45,.14],[-.15,.4,.12],[.5,-.2,.1]]){bctx.beginPath();bctx.arc(cx+c[0]*R,cy+c[1]*R,c[2]*R,0,6.283);bctx.fill()}
+  bctx.restore();
   for(let i=0;i<3;i++){
     const y=H*(.7+i*.1),gg=bctx.createLinearGradient(0,y-60,0,y+60);
     gg.addColorStop(0,"rgba(150,10,20,0)");gg.addColorStop(.5,`rgba(150,10,20,${((.16+.06*Math.sin(t*.5+i))*lv).toFixed(3)})`);gg.addColorStop(1,"rgba(150,10,20,0)");
@@ -4148,6 +4152,17 @@ function drawBloodMoon(t,dt,lv){
     if(e.y<-10){e.y=H+10;e.x=rand(0,W)}
     fctx.globalAlpha=(.35+.5*Math.abs(Math.sin(t*2+e.ph)))*lv;fctx.fillStyle="#ff7a3c";
     fctx.beginPath();fctx.arc(e.x,e.y,e.r,0,6.283);fctx.fill();
+  }
+  if(!BATS.length)for(let i=0;i<6;i++)BATS.push({x:rand(0,W),y:rand(H*.08,H*.5),v:rand(70,150),s:rand(9,18),ph:rand(0,6.28),d:Math.random()<.5?1:-1});
+  for(const b of BATS){
+    b.x+=b.v*b.d*dt;if(b.d>0&&b.x>W+60)b.x=-60;if(b.d<0&&b.x<-60)b.x=W+60;
+    const y=b.y+Math.sin(t*1.3+b.ph)*24,f=.6+.4*Math.sin(t*14+b.ph),s=b.s;
+    fctx.save();fctx.globalAlpha=.9*lv;fctx.translate(b.x,y);fctx.scale(b.d,1);fctx.fillStyle="#0a0004";
+    for(const m of [1,-1]){
+      fctx.beginPath();fctx.moveTo(0,0);fctx.quadraticCurveTo(m*s*.7,-s*f,m*s*1.5,-s*.1*f);
+      fctx.quadraticCurveTo(m*s*.9,s*.2,m*s*.5,s*.1);fctx.quadraticCurveTo(m*s*.25,s*.45,0,s*.25);fctx.fill();
+    }
+    fctx.beginPath();fctx.ellipse(0,s*.1,s*.18,s*.3,0,0,6.283);fctx.fill();fctx.restore();
   }
   fctx.globalAlpha=1;
 }
@@ -4553,28 +4568,22 @@ dlg.innerHTML=`
 <div id="adm-ban-list" class="adm-list"><div class="adm-item">Open the panel to load bans.</div></div>
 <p class="adm-note">Banned players are hidden from the leaderboard and their score sync is rejected. Needs SQL v7.</p>
 </div>
-<div class="adm-sec"><h3>SAVE · RESET</h3>
+<div class="adm-sec"><h3>SAVE</h3>
 <div class="adm-row"><button data-act="save">SAVE NOW</button><button data-act="cloud">PUSH CLOUD SAVE</button><button data-act="reset" class="adm-danger">RESET MY DATA (CLOUD+LOCAL)</button></div>
-<div class="adm-row"><button data-act="reset-all" class="adm-danger">RESET ALL + DELETE ACCOUNTS</button><button data-act="delete-everything" class="adm-danger">DELETE EVERYTHING (INCL. ME)</button><button data-act="factory" class="adm-danger">FACTORY WIPE (LOCAL+CLOUD+LOGOUT)</button></div>
-<div class="adm-row"><button data-act="clear-board" class="adm-danger">CLEAR LEADERBOARD</button><button data-act="reset-forecast" class="adm-danger">RESET FORECAST</button><button data-act="server-status">SERVER STATUS</button></div>
-<div id="adm-reset-out" class="adm-note" role="status" style="white-space:pre-wrap;font-weight:bold;min-height:14px"></div>
-<div id="adm-server-out" class="adm-note" style="white-space:pre-wrap;border:2px dashed #111;padding:7px;margin-top:6px"></div>
-<p class="adm-note">RESET ALL deletes every other account + every cloud save/score and moves <b>reset_at</b> forward — every open game then wipes itself and reloads. If the RPC is missing the panel falls back to plain REST deletes, so it still works.</p>
+<div class="adm-row"><button data-act="reset-all" class="adm-danger">RESET ALL + DELETE ACCOUNTS</button><button data-act="delete-everything" class="adm-danger">DELETE EVERYTHING (INCL. ME)</button><button data-act="reset-forecast" class="adm-danger">RESET FORECAST</button></div>
+<div id="adm-reset-out" class="adm-note" role="status"></div>
 </div>`;
 document.body.append(dlg);
 
-function num(id){const el=$id(id);const v=Number(el&&el.value);return Number.isFinite(v)?v:0}
-function rbNow(){return Math.max(0,Math.floor(Number(bu.rebirths)||0))}
-
 function admOut(t,err){
   const el=$id("adm-reset-out");
-  if(el){el.textContent=t||"";el.style.color=err?"#b00020":"#111";el.style.fontWeight="bold";el.scrollIntoView({block:"nearest"})}
-  try{notify(err?"ADMIN ERROR":"ADMIN",String(t||"").split("\n")[0].slice(0,80))}catch{}
+  if(el){el.textContent=t;el.style.color=err?"#b00020":"#111";el.style.fontWeight="bold";try{el.scrollIntoView({block:"nearest"})}catch{}}
+  try{notify(err?"ADMIN ERROR":"ADMIN",String(t).slice(0,80))}catch{}
 }
 function admConfirm(msg){
   return new Promise(res=>{
     const d=document.createElement("dialog");
-    d.style.cssText="width:min(460px,calc(100vw - 24px));padding:18px;border:4px solid #b00020;background:#fff;color:#111;font-family:inherit;max-height:86vh;overflow:auto";
+    d.style.cssText="width:min(460px,calc(100vw - 24px));padding:18px;border:4px solid #b00020;background:#fff;color:#111;font-family:inherit";
     const p=document.createElement("p");
     p.style.cssText="white-space:pre-wrap;font-size:13px;line-height:1.5;margin:0 0 14px";
     p.textContent=msg;
@@ -4592,62 +4601,8 @@ function admConfirm(msg){
     try{d.showModal()}catch{d.setAttribute("open","");d.style.display="block";d.style.position="fixed";d.style.inset="0";d.style.margin="auto";d.style.zIndex="99999"}
   });
 }
-function stampOf(v){
-  if(Array.isArray(v))v=v[0];
-  if(v&&typeof v==="object")v=v.reset_at||Object.values(v)[0];
-  return typeof v==="string"&&v? v : new Date().toISOString();
-}
-async function adminRpc(name){
-  const call=()=>sbRequest("/rest/v1/rpc/"+name,{method:"POST",headers:{Prefer:"return=representation"},body:"{}"});
-  try{return await call()}
-  catch(e){
-    const m=String(e&&e.message||e);
-    if(/could not find|schema cache|PGRST202|does not exist|404|not found|timeout|fetch/i.test(m)){
-      await new Promise(r=>setTimeout(r,1500));
-      return call();
-    }
-    throw e;
-  }
-}
-async function restReset(){
-  const log=[];
-  const del=async(url,label)=>{
-    try{await sbRequest(url,{method:"DELETE",headers:{Prefer:"return=minimal"}});log.push(label+": OK")}
-    catch(e){log.push(label+": "+(e&&e.message?e.message:e))}
-  };
-  await del("/rest/v1/leaderboard_scores?user_id=not.is.null","leaderboard");
-  await del("/rest/v1/game_saves?user_id=not.is.null","cloud saves");
-  const at=new Date().toISOString();
-  try{
-    await sbRequest("/rest/v1/global_state?id=eq.1",{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({reset_at:at,updated_at:at})});
-    log.push("reset_at: "+at);
-  }catch(e){log.push("reset_at: "+(e&&e.message?e.message:e))}
-  return {at,log};
-}
-async function serverStatus(){
-  const out=$id("adm-server-out");
-  const line=[];
-  const count=async(url,label)=>{
-    try{const rows=await sbRequest(url);line.push(label+": "+(Array.isArray(rows)?rows.length:"?"))}
-    catch(e){line.push(label+": hata — "+(e&&e.message?e.message:e))}
-  };
-  try{
-    const gs=await sbRequest("/rest/v1/global_state?select=reset_at&id=eq.1&limit=1");
-    line.push("reset_at: "+((gs&&gs[0]&&gs[0].reset_at)||"null"));
-  }catch(e){line.push("reset_at: hata — "+(e&&e.message?e.message:e))}
-  await count("/rest/v1/profiles?select=id&limit=1000","hesap");
-  await count("/rest/v1/leaderboard_scores?select=user_id&limit=1000","leaderboard satiri");
-  const u=sbCurrentUser();
-  if(u){
-    try{
-      const me=await sbRequest("/rest/v1/profiles?select=username,is_admin,is_banned&id=eq."+encodeURIComponent(u.id)+"&limit=1");
-      const r=(me&&me[0])||{};
-      line.push("sen: "+(r.username||"?")+" · is_admin="+(r.is_admin===true)+" · banned="+(r.is_banned===true));
-    }catch{}
-  }else line.push("sen: giris yapilmamis");
-  if(out)out.textContent=line.join("\n");
-  return line;
-}
+function num(id){const el=$id(id);const v=Number(el&&el.value);return Number.isFinite(v)?v:0}
+function rbNow(){return Math.max(0,Math.floor(Number(bu.rebirths)||0))}
 
 async function refreshAdmin(){
   const who=$id("adm-who"),status=$id("adm-status");
@@ -4878,7 +4833,6 @@ btn.addEventListener("click",()=>{
   if(!isAdmin())return;
   refreshAdmin().catch(()=>{});
   loadBanned().catch(()=>{});
-  serverStatus().catch(()=>{});
   if(!dlg.open)dlg.showModal();
 });
 $id("adm-close").addEventListener("click",()=>dlg.close());
@@ -4928,104 +4882,57 @@ dlg.addEventListener("click",async e=>{
     else if(act==="save"){saveGame();notify("SAVE","SAVED")}
     else if(act==="cloud"){if(typeof csPush==="function"){await csPush();notify("CLOUD","PUSHED")}else notify("CLOUD","NOT READY")}
     else if(act==="reset"){
-      if(!confirm("Delete YOUR cloud save and ALL local data/backups on this browser?"))return;
+      if(!await admConfirm("Delete YOUR cloud save and ALL local data/backups on this browser?"))return;
+      admOut("Deleting your cloud save…");
       try{
         const u=sbCurrentUser();
         if(u){
           await sbRequest(`/rest/v1/game_saves?user_id=eq.${encodeURIComponent(u.id)}`,{method:"DELETE"});
           await sbRequest(`/rest/v1/leaderboard_scores?user_id=eq.${encodeURIComponent(u.id)}`,{method:"DELETE"});
         }
-      }catch{}
-      hardLocalReset();
+      }catch(e){admOut("Cloud delete problem: "+(e&&e.message?e.message:e),true)}
+      hardLocalReset(undefined,true);
     }
-    else if(act==="reset-all"){
-      if(!await admConfirm("RESET EVERY PLAYER AND DELETE THEIR ACCOUNTS?\n\n• every cloud save, leaderboard score, trade, gift and first edition is deleted\n• every account except YOURS is deleted\n• reset_at moves forward, so every open game wipes itself and reloads\n\nOnly your admin account stays."))return;
-      admOut("RESET ALL: working…");
+    else if(act==="reset-all"||act==="delete-everything"){
+      const everything=act==="delete-everything";
+      const rpc=everything?"admin_delete_everything":"admin_reset_all_data";
+      if(!everything){
+        if(!await admConfirm("RESET EVERY PLAYER AND DELETE THEIR ACCOUNTS?\n\nThis deletes ALL cloud saves, leaderboard scores, trades, gifts, first editions, global weather AND every other account (profiles + login). Only YOUR admin account stays. Everyone else must sign up again.\n\nDevices that still hold old local data wipe themselves automatically the next time they open the game."))return;
+      }else{
+        if(!await admConfirm("DELETE ABSOLUTELY EVERYTHING?\n\nThis deletes every account INCLUDING YOURS, all logins, profiles and every game save. You will be signed out."))return;
+        if(!await admConfirm("LAST CHANCE — this cannot be undone. Delete everything?"))return;
+      }
+      admOut("Working on the server…");
+      let before="";
+      try{const r0=await sbRequest("/rest/v1/global_state?select=reset_at&id=eq.1&limit=1");before=(r0&&r0[0]&&r0[0].reset_at)||""}catch{}
       let stamp="";
       try{
-        const v=await adminRpc("admin_reset_all_data");
-        stamp=stampOf(v);
-        admOut("RESET ALL: server RPC OK\nreset_at = "+stamp);
+        const at=await sbRequest("/rest/v1/rpc/"+rpc,{method:"POST",headers:{Prefer:"return=representation"},body:"{}"});
+        let v=Array.isArray(at)?at[0]:at;
+        if(v&&typeof v==="object")v=v.reset_at||Object.values(v)[0];
+        stamp=typeof v==="string"?v:"";
       }catch(e){
-        const m=String(e&&e.message||e);
-        admOut("RESET ALL: RPC failed → "+m+"\n"+(/admin only/i.test(m)?"Sunucu bu hesabı admin görmüyor. SERVER STATUS'ta is_admin=false çıkıyorsa zazaboy hesabıyla giriş yapıp SQL'i çalıştır.\n":"")+"Trying REST fallback…",true);
-        try{
-          const r=await restReset();
-          stamp=r.at;
-          admOut("RESET ALL: REST fallback used\n"+r.log.join("\n"));
-        }catch(e2){
-          admOut("RESET ALL FAILED\n"+(e2&&e2.message||e2)+"\n\nSupabase → SQL Editor → run supabase_cloud_save_v12_FULL.sql, then press again.",true);
-          return;
-        }
+        const m=e&&e.message?e.message:String(e);
+        const missing=/could not find|schema cache|PGRST202|does not exist|HTTP 404/i.test(m);
+        admOut("SERVER RESET FAILED: "+m+(missing?" — the SQL function is missing. Run reset_sql.sql in the Supabase SQL Editor, then press the button again.":""),true);
+        if(await admConfirm("Server reset FAILED:\n"+m+"\n\nClear only THIS device's data anyway?"))hardLocalReset(undefined,everything?false:true);
+        return;
       }
-      let warn="";
-      try{
-        const gs=await sbRequest("/rest/v1/global_state?select=reset_at&id=eq.1&limit=1");
-        const nowAt=(gs&&gs[0]&&gs[0].reset_at)||"";
-        if(!nowAt||!Number.isFinite(Date.parse(nowAt))||Math.abs(Date.parse(nowAt)-Date.parse(stamp))>8000){
-          warn="\n\nUYARI: sunucudaki reset_at degismedi ("+(nowAt||"bos")+"). SQL calismamis olabilir — Supabase'de supabase_cloud_save_v12_FULL.sql dosyasini calistir.";
-        }
-      }catch(e){warn="\n\nUYARI: reset_at okunamadi ("+(e&&e.message||e)+")."}
-      await serverStatus().catch(()=>{});
-      admOut("RESET DONE\nreset_at = "+stamp+warn+"\nThis device is reloading with a fresh save…",!!warn);
-      setTimeout(()=>applyGlobalReset(stamp),warn?6000:1200);
-    }
-    else if(act==="delete-everything"){
-      if(!await admConfirm("DELETE ABSOLUTELY EVERYTHING?\n\nThis deletes every account INCLUDING YOURS, all logins, profiles and every game save. You will be signed out and the admin account will be gone."))return;
-      if(!await admConfirm("LAST CHANCE — this cannot be undone. Delete everything?"))return;
-      admOut("DELETE EVERYTHING: working…");
-      let stamp="";
-      try{
-        const v=await adminRpc("admin_delete_everything");
-        stamp=stampOf(v);
-        admOut("DELETE EVERYTHING: server RPC OK\nreset_at = "+stamp);
-      }catch(e){
-        const m=String(e&&e.message||e);
-        admOut("DELETE EVERYTHING: RPC failed → "+m+"\nTrying REST fallback…",true);
-        try{
-          const r=await restReset();
-          stamp=r.at;
-          admOut("DELETE EVERYTHING: REST fallback used\n"+r.log.join("\n"));
-        }catch(e2){
-          admOut("DELETE FAILED\n"+(e2&&e2.message||e2)+"\n\nRun supabase_cloud_save_v12_FULL.sql in Supabase first.",true);
-          return;
-        }
+      let now="";
+      try{const r1=await sbRequest("/rest/v1/global_state?select=reset_at&id=eq.1&limit=1");now=(r1&&r1[0]&&r1[0].reset_at)||""}catch{}
+      if(!now||now===before){
+        stamp=new Date().toISOString();
+        try{await sbRequest("/rest/v1/global_state?id=eq.1",{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({reset_at:stamp})})}catch{}
+        try{const r2=await sbRequest("/rest/v1/global_state?select=reset_at&id=eq.1&limit=1");now=(r2&&r2[0]&&r2[0].reset_at)||""}catch{}
       }
-      await serverStatus().catch(()=>{});
-      admOut("DONE — everything deleted and you are signed out.\nreset_at = "+stamp);
-      setTimeout(()=>applyGlobalReset(stamp,true),1200);
-    }
-    else if(act==="factory"){
-      if(!confirm("FACTORY WIPE?\n\nDeletes your cloud save, your leaderboard row, ALL local saves/backups, caches and logs you out. After this you can create a brand-new account with zero data."))return;
-      await factoryWipe();
+      stamp=now||stamp||new Date().toISOString();
+      admOut(everything?"DONE — every account deleted. Signing you out…":"DONE — all players and accounts deleted (only yours stays). Reloading…");
+      applyGlobalReset(stamp,everything?false:true);
     }
     else if(act==="reset-forecast"){
       if(!confirm("Reset the global weather/forecast for every player?"))return;
       await setGlobalWeather(null,0);
       notify("FORECAST RESET","GLOBAL WEATHER CLEARED FOR EVERYONE");
-    }
-    else if(act==="clear-board"){
-      if(!await admConfirm("CLEAR THE GLOBAL LEADERBOARD?\n\nEvery leaderboard row is deleted for every player. Saves, accounts and progress stay untouched, so the board simply starts empty again."))return;
-      admOut("Clearing the leaderboard…");
-      try{
-        await adminRpc("admin_clear_leaderboard");
-        admOut("LEADERBOARD CLEARED FOR EVERYONE.");
-      }catch(e){
-        const m=String(e&&e.message||e);
-        admOut("RPC failed → "+m+"\nTrying REST delete…",true);
-        try{
-          await sbRequest("/rest/v1/leaderboard_scores?user_id=not.is.null",{method:"DELETE",headers:{Prefer:"return=minimal"}});
-          admOut("LEADERBOARD CLEARED (REST).");
-        }catch(e2){
-          admOut("CLEAR FAILED: "+(e2&&e2.message||e2)+"\n\nRun supabase_cloud_save_v12_FULL.sql in Supabase.",true);
-        }
-      }
-      await serverStatus().catch(()=>{});
-    }
-    else if(act==="server-status"){
-      admOut("Reading server state…");
-      const lines=await serverStatus().catch(()=>[]);
-      admOut("SERVER STATUS\n"+lines.join("\n"));
     }
   }catch(err){notify("ADMIN ERROR",err&&err.message?err.message:String(err))}
 });
