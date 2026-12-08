@@ -1210,7 +1210,8 @@ const safe = (n, fallback = 0) => isInt(n) && n >= 0 ? n : fallback;
 const asInt = (n,fallback=0) => (typeof n === "number" || (typeof n === "string" && /^\d+$/.test(n))) ? safe(Number(n),fallback) : fallback;
 const plus = (a,b) => Math.min(LIMIT,a+b);
 function read(key){try{return localStorage.getItem(key)}catch{return null}}
-function write(key,value){try{localStorage.setItem(key,String(value));return localStorage.getItem(key)===String(value)}catch(e){return false}}
+var __wiping=false;
+function write(key,value){if(__wiping)return false;try{localStorage.setItem(key,String(value));return localStorage.getItem(key)===String(value)}catch(e){return false}}
 function parseSave(raw){
   try{const s=JSON.parse(raw);return s && typeof s==="object" && !Array.isArray(s) && asInt(s.balance,-1)>=0 ? s:null}catch{return null}
 }
@@ -3193,14 +3194,14 @@ async function csPull(quiet=false){
 async function ensureResetMarker(){
   if(lastGlobalReset)return;
   try{
-    const rows=await sbRequest("/rest/v1/global_state?select=reset_at&id=eq.1&limit=1");
-    const at=rows&&rows[0]&&rows[0].reset_at;
-    if(at){lastGlobalReset=at;try{localStorage.setItem(GLOBAL_RESET_KEY,at)}catch{}}
+    await checkGlobalReset();
+    try{lastGlobalReset=localStorage.getItem(GLOBAL_RESET_KEY)||""}catch{}
   }catch{}
 }
 async function csPush(){
   const id=sbCurrentUser()?.id;if(!csReady||!id)return;
   await ensureResetMarker();
+  if(!lastPushedSig&&typeof checkGlobalReset==="function"&&!(await checkGlobalReset()))return;
   const fresh=forceFreshReset;
   if(!fresh){
     try{
@@ -3240,12 +3241,34 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&csReady&&s
 setInterval(()=>{if(sbCurrentUser()&&csReady&&document.visibilityState==='visible')csPull(true).catch(()=>{})},20000);
 window.addEventListener('focus',()=>{if(sbCurrentUser()&&csReady)setTimeout(()=>csPull(true).catch(()=>{}),700)});
 
-function hardLocalReset(at){
+async function sessionStillValid(raw){
+  let t=null;
   try{
-    csReady=false;
-    if(csTimer){clearTimeout(csTimer);csTimer=null}
-    let keep=null;
-    try{keep=localStorage.getItem(SB_SESSION_KEY)}catch{}
+    const sess=JSON.parse(raw),ctl=new AbortController();
+    t=setTimeout(()=>ctl.abort(),4000);
+    let r=await fetch(SB_URL+"/auth/v1/user",{headers:{apikey:SB_KEY,Authorization:"Bearer "+sess.access_token},signal:ctl.signal});
+    if(r.ok){clearTimeout(t);return raw}
+    if((r.status===401||r.status===403)&&sess.refresh_token){
+      r=await fetch(SB_URL+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:sess.refresh_token}),signal:ctl.signal});
+      if(r.ok){const fresh=await r.json();clearTimeout(t);if(fresh&&fresh.access_token&&fresh.user)return JSON.stringify(fresh)}
+    }
+  }catch{}
+  if(t)clearTimeout(t);
+  return null;
+}
+/* mode: true = keep the sign-in, false = sign out, "verify" = keep it only if the account still exists */
+async function hardLocalReset(at,mode){
+  if(__wiping)return;
+  __wiping=true;
+  csReady=false;
+  if(csTimer){clearTimeout(csTimer);csTimer=null}
+  let keep=null;
+  try{
+    keep=localStorage.getItem(SB_SESSION_KEY);
+    if(mode===false)keep=null;
+    else if(keep&&mode==="verify")keep=await sessionStillValid(keep);
+  }catch{keep=null}
+  try{
     const keys=[];
     for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("max_click_simulator_"))keys.push(k)}
     for(const k of keys)localStorage.removeItem(k);
@@ -3256,25 +3279,9 @@ function hardLocalReset(at){
   try{sessionStorage.clear()}catch{}
   try{location.reload()}catch{}
 }
-function applyGlobalReset(at){hardLocalReset(at||new Date().toISOString())}
-async function factoryWipe(){
-  try{
-    const u=sbCurrentUser();
-    if(u){
-      await sbRequest(`/rest/v1/game_saves?user_id=eq.${encodeURIComponent(u.id)}`,{method:"DELETE"});
-      await sbRequest(`/rest/v1/leaderboard_scores?user_id=eq.${encodeURIComponent(u.id)}`,{method:"DELETE"});
-    }
-  }catch{}
-  try{
-    localStorage.clear();
-    sessionStorage.clear();
-    localStorage.setItem(FORCE_FRESH_KEY,"1");
-  }catch{}
-  try{if(window.caches)caches.keys().then(keys=>Promise.all(keys.map(k=>caches.delete(k)))).catch(()=>{})}catch{}
-  try{if(indexedDB.databases)indexedDB.databases().then(dbs=>dbs.forEach(d=>indexedDB.deleteDatabase(d.name))).catch(()=>{})}catch{}
-  setTimeout(()=>{try{location.reload()}catch{}},150);
-}
+function applyGlobalReset(at,mode){return hardLocalReset(at||new Date().toISOString(),mode===undefined?"verify":mode)}
 async function checkGlobalReset(){
+  if(__wiping)return false;
   try{
     const rows=await sbRequest("/rest/v1/global_state?select=reset_at&id=eq.1&limit=1");
     const at=rows&&rows[0]&&rows[0].reset_at;
@@ -3282,7 +3289,12 @@ async function checkGlobalReset(){
     let seen="";
     try{seen=localStorage.getItem(GLOBAL_RESET_KEY)||""}catch{}
     if(!seen||Date.parse(at)>Date.parse(seen)){
-      applyGlobalReset(at);
+      if(!seen){
+        let hasData=true;
+        try{hasData=!!getSavedRaw()||!!localStorage.getItem(SB_SESSION_KEY)}catch{}
+        if(!hasData){lastGlobalReset=at;try{localStorage.setItem(GLOBAL_RESET_KEY,at)}catch{}return true}
+      }
+      applyGlobalReset(at,"verify");
       return false;
     }
     return true;
@@ -4467,10 +4479,37 @@ dlg.innerHTML=`
 </div>
 <div class="adm-sec"><h3>SAVE</h3>
 <div class="adm-row"><button data-act="save">SAVE NOW</button><button data-act="cloud">PUSH CLOUD SAVE</button><button data-act="reset" class="adm-danger">RESET MY DATA (CLOUD+LOCAL)</button></div>
-<div class="adm-row"><button data-act="reset-all" class="adm-danger">RESET ALL + DELETE ACCOUNTS</button><button data-act="delete-everything" class="adm-danger">DELETE EVERYTHING (INCL. ME)</button><button data-act="factory" class="adm-danger">FACTORY WIPE (LOCAL+CLOUD+LOGOUT)</button><button data-act="reset-forecast" class="adm-danger">RESET FORECAST</button></div>
+<div class="adm-row"><button data-act="reset-all" class="adm-danger">RESET ALL + DELETE ACCOUNTS</button><button data-act="delete-everything" class="adm-danger">DELETE EVERYTHING (INCL. ME)</button><button data-act="reset-forecast" class="adm-danger">RESET FORECAST</button></div>
+<div id="adm-reset-out" class="adm-note" role="status"></div>
 </div>`;
 document.body.append(dlg);
 
+function admOut(t,err){
+  const el=$id("adm-reset-out");
+  if(el){el.textContent=t;el.style.color=err?"#b00020":"#111";el.style.fontWeight="bold";try{el.scrollIntoView({block:"nearest"})}catch{}}
+  try{notify(err?"ADMIN ERROR":"ADMIN",String(t).slice(0,80))}catch{}
+}
+function admConfirm(msg){
+  return new Promise(res=>{
+    const d=document.createElement("dialog");
+    d.style.cssText="width:min(460px,calc(100vw - 24px));padding:18px;border:4px solid #b00020;background:#fff;color:#111;font-family:inherit";
+    const p=document.createElement("p");
+    p.style.cssText="white-space:pre-wrap;font-size:13px;line-height:1.5;margin:0 0 14px";
+    p.textContent=msg;
+    const row=document.createElement("div");
+    row.style.cssText="display:flex;gap:8px;justify-content:flex-end";
+    const mk=(t,bad)=>{const b=document.createElement("button");b.type="button";b.textContent=t;b.style.cssText="font:inherit;font-size:12px;padding:9px 14px;border:3px solid "+(bad?"#b00020":"#111")+";background:"+(bad?"#b00020":"#fff")+";color:"+(bad?"#fff":"#111")+";cursor:pointer";return b};
+    const no=mk("CANCEL",false),yes=mk("YES, DO IT",true);
+    let done=false;
+    const fin=v=>{if(done)return;done=true;try{d.close()}catch{}d.remove();res(v)};
+    yes.addEventListener("click",()=>fin(true));
+    no.addEventListener("click",()=>fin(false));
+    d.addEventListener("cancel",e=>{e.preventDefault();fin(false)});
+    d.addEventListener("keydown",e=>e.stopPropagation());
+    row.append(no,yes);d.append(p,row);document.body.append(d);
+    try{d.showModal()}catch{d.setAttribute("open","");d.style.display="block";d.style.position="fixed";d.style.inset="0";d.style.margin="auto";d.style.zIndex="99999"}
+  });
+}
 function num(id){const el=$id(id);const v=Number(el&&el.value);return Number.isFinite(v)?v:0}
 function rbNow(){return Math.max(0,Math.floor(Number(bu.rebirths)||0))}
 
@@ -4752,42 +4791,52 @@ dlg.addEventListener("click",async e=>{
     else if(act==="save"){saveGame();notify("SAVE","SAVED")}
     else if(act==="cloud"){if(typeof csPush==="function"){await csPush();notify("CLOUD","PUSHED")}else notify("CLOUD","NOT READY")}
     else if(act==="reset"){
-      if(!confirm("Delete YOUR cloud save and ALL local data/backups on this browser?"))return;
+      if(!await admConfirm("Delete YOUR cloud save and ALL local data/backups on this browser?"))return;
+      admOut("Deleting your cloud save…");
       try{
         const u=sbCurrentUser();
         if(u){
           await sbRequest(`/rest/v1/game_saves?user_id=eq.${encodeURIComponent(u.id)}`,{method:"DELETE"});
           await sbRequest(`/rest/v1/leaderboard_scores?user_id=eq.${encodeURIComponent(u.id)}`,{method:"DELETE"});
         }
-      }catch{}
-      hardLocalReset();
+      }catch(e){admOut("Cloud delete problem: "+(e&&e.message?e.message:e),true)}
+      hardLocalReset(undefined,true);
     }
-    else if(act==="reset-all"){
-      if(!confirm("RESET EVERY PLAYER AND DELETE THEIR ACCOUNTS?\n\nThis deletes ALL cloud saves, leaderboard scores, trades, gifts, first editions, global weather AND every other account (profiles + login). Only YOUR admin account stays. Everyone else must sign up again."))return;
-      try{
-        const at=await sbRequest("/rest/v1/rpc/admin_reset_all_data",{method:"POST",headers:{Prefer:"return=representation"},body:"{}"});
-        notify("ALL PLAYERS + ACCOUNTS DELETED","ONLY YOUR ADMIN ACCOUNT REMAINS");
-        const stamp=Array.isArray(at)?at[0]:(typeof at==="string"?at:(at&&at.reset_at?at.reset_at:new Date().toISOString()));
-        applyGlobalReset(stamp);
-      }catch(e){
-        notify("RESET FAILED",e&&e.message?e.message:"Run SQL v11 first");
-        if(confirm("Cloud reset failed. Clear this device's data and backups anyway?"))hardLocalReset();
+    else if(act==="reset-all"||act==="delete-everything"){
+      const everything=act==="delete-everything";
+      const rpc=everything?"admin_delete_everything":"admin_reset_all_data";
+      if(!everything){
+        if(!await admConfirm("RESET EVERY PLAYER AND DELETE THEIR ACCOUNTS?\n\nThis deletes ALL cloud saves, leaderboard scores, trades, gifts, first editions, global weather AND every other account (profiles + login). Only YOUR admin account stays. Everyone else must sign up again.\n\nDevices that still hold old local data wipe themselves automatically the next time they open the game."))return;
+      }else{
+        if(!await admConfirm("DELETE ABSOLUTELY EVERYTHING?\n\nThis deletes every account INCLUDING YOURS, all logins, profiles and every game save. You will be signed out."))return;
+        if(!await admConfirm("LAST CHANCE — this cannot be undone. Delete everything?"))return;
       }
-    }
-    else if(act==="delete-everything"){
-      if(!confirm("DELETE ABSOLUTELY EVERYTHING?\n\nThis deletes every account INCLUDING YOURS, all logins, profiles and every game save. You will be signed out and the admin account will be gone. You can sign up as zazaboy again afterwards."))return;
+      admOut("Working on the server…");
+      let before="";
+      try{const r0=await sbRequest("/rest/v1/global_state?select=reset_at&id=eq.1&limit=1");before=(r0&&r0[0]&&r0[0].reset_at)||""}catch{}
+      let stamp="";
       try{
-        const at=await sbRequest("/rest/v1/rpc/admin_delete_everything",{method:"POST",headers:{Prefer:"return=representation"},body:"{}"});
-        const stamp=Array.isArray(at)?at[0]:(typeof at==="string"?at:(at&&at.reset_at?at.reset_at:new Date().toISOString()));
-        applyGlobalReset(stamp);
+        const at=await sbRequest("/rest/v1/rpc/"+rpc,{method:"POST",headers:{Prefer:"return=representation"},body:"{}"});
+        let v=Array.isArray(at)?at[0]:at;
+        if(v&&typeof v==="object")v=v.reset_at||Object.values(v)[0];
+        stamp=typeof v==="string"?v:"";
       }catch(e){
-        notify("DELETE FAILED",e&&e.message?e.message:"Run SQL v11 first");
-        if(confirm("Cloud delete failed. Clear this device's data and backups anyway?"))hardLocalReset();
+        const m=e&&e.message?e.message:String(e);
+        const missing=/could not find|schema cache|PGRST202|does not exist|HTTP 404/i.test(m);
+        admOut("SERVER RESET FAILED: "+m+(missing?" — the SQL function is missing. Run reset_sql.sql in the Supabase SQL Editor, then press the button again.":""),true);
+        if(await admConfirm("Server reset FAILED:\n"+m+"\n\nClear only THIS device's data anyway?"))hardLocalReset(undefined,everything?false:true);
+        return;
       }
-    }
-    else if(act==="factory"){
-      if(!confirm("FACTORY WIPE?\n\nDeletes your cloud save, your leaderboard row, ALL local saves/backups, caches and logs you out. After this you can create a brand-new account with zero data."))return;
-      await factoryWipe();
+      let now="";
+      try{const r1=await sbRequest("/rest/v1/global_state?select=reset_at&id=eq.1&limit=1");now=(r1&&r1[0]&&r1[0].reset_at)||""}catch{}
+      if(!now||now===before){
+        stamp=new Date().toISOString();
+        try{await sbRequest("/rest/v1/global_state?id=eq.1",{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({reset_at:stamp})})}catch{}
+        try{const r2=await sbRequest("/rest/v1/global_state?select=reset_at&id=eq.1&limit=1");now=(r2&&r2[0]&&r2[0].reset_at)||""}catch{}
+      }
+      stamp=now||stamp||new Date().toISOString();
+      admOut(everything?"DONE — every account deleted. Signing you out…":"DONE — all players and accounts deleted (only yours stays). Reloading…");
+      applyGlobalReset(stamp,everything?false:true);
     }
     else if(act==="reset-forecast"){
       if(!confirm("Reset the global weather/forecast for every player?"))return;
