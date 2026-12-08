@@ -1251,8 +1251,10 @@ function getSavedRaw(){
   if(b && asInt(b.revision)>asInt(m.revision))return backup;
   return main;
 }
-let lastSavedRaw=getSavedRaw();
-let state=loadGame(lastSavedRaw),soundEnabled=read(SOUND_STORAGE_KEY)!=="off";
+const FORCE_FRESH_KEY="max_click_simulator_force_fresh";
+let forceFreshReset=read(FORCE_FRESH_KEY)==="1";
+let lastSavedRaw=forceFreshReset?null:getSavedRaw();
+let state=loadGame(forceFreshReset?"":lastSavedRaw),soundEnabled=read(SOUND_STORAGE_KEY)!=="off";
 function snapshot(){
   let bigUpdate={};
   try{const saved=JSON.parse(read("max_click_simulator_bigupdate3")||"{}");if(saved&&typeof saved==="object"&&!Array.isArray(saved))bigUpdate=saved}catch{}
@@ -1486,12 +1488,28 @@ bgMusic.loop=false;bgMusic.preload="auto";
 const LOCAL_PLAYLIST=PLAYLIST.slice();
 let onlineMode=false,onlineLoading=false,onlineErrors=0,musicSearching=false;
 function shuffleArr(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-let loadSeq=0,streamActive=false,streamErrors=0,streamWantPlay=false;
-const PIPED_BASE="https://pipedapi.ducks.party";
+let loadSeq=0,streamActive=false,streamErrors=0,streamWantPlay=false,hlsInstance=null,hlsLibPromise=null;
+const SC_CLIENT_ID="ZQwbK1JR6Svs9xsJzQ0oDqiegz0A2U8d";
+const SC_PROXY="https://r.jina.ai/";
 const bgVideo=document.createElement("video");
 bgVideo.preload="auto";bgVideo.playsInline=true;
 bgVideo.style.cssText="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none";
 document.body.append(bgVideo);
+function stopHls(){
+  if(hlsInstance){try{hlsInstance.destroy()}catch{};hlsInstance=null}
+}
+function ensureHls(){
+  if(window.Hls)return Promise.resolve(window.Hls);
+  if(hlsLibPromise)return hlsLibPromise;
+  hlsLibPromise=new Promise((resolve,reject)=>{
+    const s=document.createElement("script");
+    s.src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js";
+    s.onload=()=>resolve(window.Hls);
+    s.onerror=()=>reject(new Error("hls.js failed"));
+    document.head.append(s);
+  }).catch(e=>{hlsLibPromise=null;throw e});
+  return hlsLibPromise;
+}
 bgVideo.addEventListener("playing",()=>{streamWantPlay=false;bgMusicStarted=true});
 bgVideo.addEventListener("ended",()=>{if(streamActive)nextTrack(true)});
 bgVideo.addEventListener("error",()=>{
@@ -1502,21 +1520,49 @@ bgVideo.addEventListener("error",()=>{
 });
 function fallbackLocalMusic(){
   streamActive=false;onlineMode=false;streamErrors=0;streamWantPlay=false;
+  stopHls();
   try{bgVideo.pause();bgVideo.removeAttribute("src");bgVideo.load()}catch{}
   PLAYLIST.length=0;PLAYLIST.push(...LOCAL_PLAYLIST);
   loadTrack(0,false);
-  notify("YOUTUBE MUSIC","STREAM FAILED - LOCAL FILES");
+  notify("SOUNDCLOUD MUSIC","STREAM FAILED - LOCAL FILES");
 }
 function isMusicPlaying(){
   if(streamActive){try{return !bgVideo.paused}catch{return false}}
   return !bgMusic.paused;
 }
-async function resolvePipedStream(videoId){
-  const data=await pipedJson(`/streams/${encodeURIComponent(videoId)}`);
-  const vids=(data.videoStreams||[]).filter(v=>v&&v.url&&/^video\/mp4/i.test(v.mimeType||""));
-  const prox=vids.find(v=>v.url.includes("piped-proxy"))||vids[0];
-  if(!prox)throw new Error("No stream");
-  return prox.url;
+function playResolvedStream(res,autoplay,seq){
+  if(!res||!res.url)throw new Error("No stream");
+  if(res.type==="hls"){
+    ensureHls().then(Hls=>{
+      if(seq!==loadSeq||!streamActive)return;
+      stopHls();
+      bgVideo.removeAttribute("src");
+      try{bgVideo.load()}catch{}
+      if(Hls.isSupported()){
+        hlsInstance=new Hls();
+        hlsInstance.loadSource(res.url);
+        hlsInstance.attachMedia(bgVideo);
+        hlsInstance.on(Hls.Events.MANIFEST_PARSED,()=>{
+          if(seq!==loadSeq||!streamActive)return;
+          if(autoplay||streamWantPlay){bgVideo.volume=window.__bgFadeIn?0:musicVolume;const p=bgVideo.play();if(p&&p.catch)p.catch(()=>{})}
+        });
+        hlsInstance.on(Hls.Events.ERROR,(evt,data)=>{
+          if(!data||!data.fatal)return;
+          streamErrors++;
+          if(streamErrors<=2)setTimeout(()=>nextTrack(true),500);
+          else fallbackLocalMusic();
+        });
+      }else if(bgVideo.canPlayType("application/vnd.apple.mpegurl")){
+        bgVideo.src=res.url;
+        if(autoplay||streamWantPlay){bgVideo.volume=window.__bgFadeIn?0:musicVolume;const p=bgVideo.play();if(p&&p.catch)p.catch(()=>{})}
+      }else fallbackLocalMusic();
+    }).catch(()=>fallbackLocalMusic());
+  }else{
+    stopHls();
+    bgVideo.src=res.url;
+    bgVideo.volume=window.__bgFadeIn?0:musicVolume;
+    if(autoplay||streamWantPlay){const p=bgVideo.play();if(p&&p.catch)p.catch(()=>{})}
+  }
 }
 function loadTrack(i,autoplay=false){
   if(!PLAYLIST.length)return;
@@ -1528,21 +1574,27 @@ function loadTrack(i,autoplay=false){
   cover.src=t.cover||"music1.jpg";
   cover.title="Right-click / long-press: MUSIC MENU";
   $("music-title").textContent=t.title||"Unknown track";
-  if(t.videoId){
+  if(t.scId){
     streamActive=true;streamErrors=0;streamWantPlay=!!(autoplay&&soundEnabled);
+    stopHls();
     try{bgMusic.pause()}catch{}
     try{bgVideo.pause();bgVideo.removeAttribute("src");bgVideo.load()}catch{}
     $("music-title").textContent="LOADING: "+(t.title||"Unknown track");
-    resolvePipedStream(t.videoId).then(src=>{
+    resolveScStream(t.scId).then(res=>{
       if(seq!==loadSeq||!streamActive)return;
-      bgVideo.src=src;
-      bgVideo.volume=window.__bgFadeIn?0:musicVolume;
       $("music-title").textContent=t.title||"Unknown track";
-      if((autoplay||streamWantPlay)&&soundEnabled){const p=bgVideo.play();if(p&&p.catch)p.catch(()=>{})}
-    }).catch(()=>{if(seq===loadSeq)fallbackLocalMusic()});
+      try{playResolvedStream(res,autoplay,seq)}catch(e){fallbackLocalMusic()}
+    }).catch(()=>{
+      if(seq===loadSeq){
+        streamErrors++;
+        if(streamErrors<=5)setTimeout(()=>nextTrack(true),300);
+        else fallbackLocalMusic();
+      }
+    });
     return;
   }
   streamActive=false;streamWantPlay=false;
+  stopHls();
   try{bgVideo.pause();bgVideo.removeAttribute("src");bgVideo.load()}catch{}
   bgMusic.src=t.src;
   if(autoplay&&soundEnabled){
@@ -1562,7 +1614,7 @@ function prevTrack(){
 function togglePlayback(){
   if(streamActive){
     try{
-      if(!bgVideo.getAttribute("src")){streamWantPlay=true;return}
+      if(!bgVideo.src&&!hlsInstance){streamWantPlay=true;return}
       if(bgVideo.paused){streamWantPlay=true;bgVideo.volume=musicVolume;const p=bgVideo.play();if(p&&p.catch)p.catch(()=>{})}
       else{streamWantPlay=false;bgVideo.pause()}
     }catch{}
@@ -1586,46 +1638,68 @@ bgMusic.addEventListener("error",()=>{
 });
 loadTrack(trackIndex);
 
-const MUSIC_TERMS=["top hits 2026","billboard hot 100","pop songs","rap hits","rock classics","electronic music","türkçe pop","indie hits","jazz classics","r&b hits"];
+const MUSIC_TERMS=["The Weeknd","Drake","Taylor Swift","Billie Eilish","pop remix","rap hits","rock classics","electronic music","türkçe pop","indie hits","jazz classics","r&b hits"];
 function randomMusicTerm(){return MUSIC_TERMS[Math.floor(Math.random()*MUSIC_TERMS.length)]}
-async function pipedJson(path){
-  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
+async function scGet(target){
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),15000);
   try{
-    const res=await fetch(PIPED_BASE+path,{signal:ctrl.signal,cache:"no-store"});
-    if(!res.ok)throw new Error("Piped "+res.status);
-    return await res.json();
+    const res=await fetch(SC_PROXY+target,{signal:ctrl.signal,cache:"no-store"});
+    const text=await res.text();
+    const start=text.indexOf("{");
+    const end=text.lastIndexOf("}");
+    if(start<0||end<=start)throw new Error("SoundCloud proxy failed");
+    return JSON.parse(text.slice(start,end+1));
   }finally{clearTimeout(timer)}
 }
-function mapPipedTrack(item){
-  if(!item||item.type!=="stream"||!item.url)return null;
-  const id=(item.url.split("v=")[1]||"").split("&")[0];
-  if(!id)return null;
-  const len=Number(item.duration)||0;
+function scUrl(path,params){
+  const u=new URL("https://api-v2.soundcloud.com"+path);
+  u.searchParams.set("client_id",SC_CLIENT_ID);
+  for(const k in params||{})u.searchParams.set(k,params[k]);
+  return u.toString();
+}
+function mapScTrack(t){
+  if(!t||!t.id||t.streamable===false||t.policy==="SNIP"||t.policy==="BLOCK")return null;
+  const len=Math.round((Number(t.duration)||0)/1000);
   if(len&&(len<45||len>900))return null;
+  const cover=(t.artwork_url||t.user?.avatar_url||"").replace("-large","-t500x500");
   return {
-    id,
-    videoId:id,
+    id:String(t.id),
+    scId:String(t.id),
     src:"",
-    cover:`https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
-    title:`${item.title||"Unknown"} - ${item.uploaderName||""}`,
-    artist:item.uploaderName||"",
+    cover,
+    title:`${t.title||"Unknown"} - ${(t.user&&t.user.username)||""}`,
+    artist:(t.user&&t.user.username)||"",
     duration:len,
-    page:`https://www.youtube.com/watch?v=${id}`,
+    page:t.permalink_url||"",
     online:true
   };
 }
-async function fetchPipedSearch(term,limit=25){
-  const data=await pipedJson(`/search?q=${encodeURIComponent(term)}&filter=music_songs`);
-  return (data.items||[]).map(mapPipedTrack).filter(Boolean).slice(0,limit);
+async function fetchScSearch(term,limit=30){
+  const data=await scGet(scUrl("/search/tracks",{q:term,limit}));
+  return (data.collection||[]).map(mapScTrack).filter(Boolean).slice(0,limit);
+}
+async function resolveScStream(id){
+  const meta=await scGet(scUrl(`/tracks/${encodeURIComponent(id)}`));
+  const full=Number(meta.full_duration)||0,dur=Number(meta.duration)||0;
+  if(meta.policy==="SNIP"||meta.policy==="BLOCK"||(full&&dur&&full-dur>5000))throw new Error("Preview only");
+  const transcodings=(meta.media&&meta.media.transcodings)||[];
+  const hls=transcodings.find(x=>x.format&&x.format.protocol==="hls");
+  const prog=transcodings.find(x=>x.format&&x.format.protocol==="progressive");
+  const pick=hls||prog;
+  if(!pick)throw new Error("No SoundCloud stream");
+  const auth=meta.track_authorization?`&track_authorization=${encodeURIComponent(meta.track_authorization)}`:"";
+  const out=await scGet(pick.url+(pick.url.includes("?")?"&":"?")+`client_id=${SC_CLIENT_ID}${auth}`);
+  if(!out.url)throw new Error("No stream URL");
+  return {url:out.url,type:pick.format.protocol};
 }
 async function refreshOnlineMusic(manual=false){
   if(onlineLoading)return;
   onlineLoading=true;
-  if(manual)notify("MUSIC","LOADING YOUTUBE SONGS...");
+  if(manual)notify("MUSIC","LOADING SOUNDCLOUD SONGS...");
   try{
     let tracks=[];
-    for(const term of [randomMusicTerm(),"top hits 2026","billboard hot 100"]){
-      try{tracks=await fetchPipedSearch(term,30)}catch(e){}
+    for(const term of [randomMusicTerm(),"top hits","billboard hot 100"]){
+      try{tracks=await fetchScSearch(term,30)}catch(e){}
       if(tracks.length)break;
     }
     if(!tracks.length)throw new Error("no tracks");
@@ -1634,9 +1708,9 @@ async function refreshOnlineMusic(manual=false){
     PLAYLIST.length=0;PLAYLIST.push(...tracks);
     onlineMode=true;streamErrors=0;trackIndex=-1;
     loadTrack(0,wasPlaying&&soundEnabled);
-    if(manual)notify("YOUTUBE MUSIC",tracks.length+" FULL SONGS");
+    if(manual)notify("SOUNDCLOUD MUSIC",tracks.length+" FULL SONGS");
   }catch(e){
-    if(manual)notify("MUSIC","YOUTUBE SOURCE UNAVAILABLE - LOCAL FILES");
+    if(manual)notify("MUSIC","SOUNDCLOUD UNAVAILABLE - LOCAL FILES");
   }finally{onlineLoading=false}
 }
 
@@ -1656,7 +1730,7 @@ function toggleFav(t){
   return i<0;
 }
 const favsDlg=document.createElement("dialog");favsDlg.id="music-favs";favsDlg.className="egg-dialog";
-favsDlg.innerHTML=`<div class="panel-header"><h2>MUSIC FAVS</h2><button id="music-favs-random" type="button">RANDOM</button><button id="music-favs-close" type="button">X</button></div><div id="music-search-row"><input id="music-search-input" type="search" placeholder="Search song or artist..." autocomplete="off"><button id="music-search-btn" type="button">SEARCH</button></div><div id="music-search-status"></div><div id="music-search-results"></div><div class="music-sub">FAVORITES</div><div id="music-favs-list"></div><p class="collection-note">Full songs from YouTube. Search, tap ☆ to save a favorite, then PLAY FAVS.</p>`;
+favsDlg.innerHTML=`<div class="panel-header"><h2>MUSIC FAVS</h2><button id="music-favs-random" type="button">RANDOM</button><button id="music-favs-close" type="button">X</button></div><div id="music-search-row"><input id="music-search-input" type="search" placeholder="Search song or artist..." autocomplete="off"><button id="music-search-btn" type="button">SEARCH</button></div><div id="music-search-status"></div><div id="music-search-results"></div><div class="music-sub">FAVORITES</div><div id="music-favs-list"></div><p class="collection-note">Full songs from SoundCloud. Search, tap ☆ to save a favorite, then PLAY FAVS.</p>`;
 document.body.append(favsDlg);
 function makeMusicRow(t,opts){
   const row=document.createElement("div");row.className="music-row";row.tabIndex=0;row.setAttribute("role","button");
@@ -1718,12 +1792,12 @@ async function searchOnlineMusic(term){
   if(status)status.textContent="SEARCHING...";
   searchTracks=[];renderSearchResults();
   try{
-    searchTracks=await fetchPipedSearch(term,30);
+    searchTracks=await fetchScSearch(term,30);
     if(!searchTracks.length){if(status)status.textContent="NO RESULTS";return}
     if(status)status.textContent=searchTracks.length+" FULL SONGS · CLICK TO PLAY";
     renderSearchResults();
   }catch(e){
-    if(status)status.textContent="YOUTUBE SEARCH FAILED";
+    if(status)status.textContent="SOUNDCLOUD SEARCH FAILED";
   }finally{musicSearching=false}
 }
 favsDlg.addEventListener("click",e=>{if(e.target===favsDlg)favsDlg.close()});
@@ -3050,6 +3124,12 @@ function mergeInventoryLists(base,extra){
 }
 async function csPull(quiet=false){
   const id=sbCurrentUser()?.id;if(!id)return;
+  if(forceFreshReset){
+    csReady=true;
+    saveGame();
+    lastPushedSig="";
+    return;
+  }
   if(typeof checkGlobalReset==="function"&&!(await checkGlobalReset()))return;
   csReady=false;
   try{
@@ -3097,22 +3177,38 @@ async function csPull(quiet=false){
     }
   }catch(e){csStatus('CLOUD SAVE ERROR: '+(e.message||'failed')+' (run the SQL setup)',true)}
 }
+async function ensureResetMarker(){
+  if(lastGlobalReset)return;
+  try{
+    const rows=await sbRequest("/rest/v1/global_state?select=reset_at&id=eq.1&limit=1");
+    const at=rows&&rows[0]&&rows[0].reset_at;
+    if(at){lastGlobalReset=at;try{localStorage.setItem(GLOBAL_RESET_KEY,at)}catch{}}
+  }catch{}
+}
 async function csPush(){
   const id=sbCurrentUser()?.id;if(!csReady||!id)return;
-  try{
-    const rows=await sbRequest(`${CS_TABLE}?select=save&user_id=eq.${encodeURIComponent(id)}&limit=1`);
-    const saved=rows?.[0]?.save,raw=typeof saved==='string'?saved:(saved?JSON.stringify(saved):'');
-    if(raw){
-      const cloud=loadGame(raw);
-      let changed=mergeInventoryLists(state.inventory,cloud.inventory);
-      for(const c of cloud.achievementClaims||[])if(!state.achievementClaims.includes(c)){state.achievementClaims.push(c);changed=true}
-      for(const e of cloud.eggCollection||[])if(!state.eggCollection.includes(e)){state.eggCollection.push(e);changed=true}
-      if(cloud.balance>state.balance){state.balance=cloud.balance;changed=true}
-      if(cloud.total>state.total){state.total=cloud.total;changed=true}
-      if(changed){unlocked=earned();saveGame();updateUI();}
-    }
-  }catch{}
+  await ensureResetMarker();
+  const fresh=forceFreshReset;
+  if(!fresh){
+    try{
+      const rows=await sbRequest(`${CS_TABLE}?select=save&user_id=eq.${encodeURIComponent(id)}&limit=1`);
+      const saved=rows?.[0]?.save,raw=typeof saved==='string'?saved:(saved?JSON.stringify(saved):'');
+      if(raw){
+        const cloud=loadGame(raw);
+        let changed=mergeInventoryLists(state.inventory,cloud.inventory);
+        for(const c of cloud.achievementClaims||[])if(!state.achievementClaims.includes(c)){state.achievementClaims.push(c);changed=true}
+        for(const e of cloud.eggCollection||[])if(!state.eggCollection.includes(e)){state.eggCollection.push(e);changed=true}
+        if(cloud.balance>state.balance){state.balance=cloud.balance;changed=true}
+        if(cloud.total>state.total){state.total=cloud.total;changed=true}
+        if(changed){unlocked=earned();saveGame();updateUI();}
+      }
+    }catch{}
+  }
   await sbRequest(`${CS_TABLE}?on_conflict=user_id`,{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:id,save:lastSavedRaw||JSON.stringify(snapshot()),updated_at:new Date().toISOString(),reset_at:lastGlobalReset||null})});
+  if(fresh){
+    forceFreshReset=false;
+    try{localStorage.removeItem(FORCE_FRESH_KEY)}catch{}
+  }
   lastPushedSig=localSig();
   csStatus('CLOUD SAVE: SYNCED '+new Date().toLocaleTimeString());
 }
@@ -3144,6 +3240,7 @@ function hardLocalReset(at){
     for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("max_click_simulator_"))keys.push(k)}
     for(const k of keys)localStorage.removeItem(k);
     if(keep)localStorage.setItem(SB_SESSION_KEY,keep);
+    localStorage.setItem(FORCE_FRESH_KEY,"1");
     if(at)localStorage.setItem(GLOBAL_RESET_KEY,at);
   }catch{}
   try{sessionStorage.clear()}catch{}
