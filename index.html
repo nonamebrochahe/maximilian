@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Max Click Simulator 99</title>
@@ -801,7 +802,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 @keyframes wxEmber{0%{bottom:-4%;opacity:0}15%{opacity:1}100%{bottom:104%;opacity:0;transform:translateX(12px)}}
 #collection-grid .mut-fx.sakura{background:radial-gradient(3px 3px at 25% 20%,#ffd6e4,transparent),radial-gradient(3px 3px at 70% 45%,#ffc2d8,transparent),radial-gradient(3px 3px at 40% 78%,#ffd6e4,transparent),linear-gradient(180deg,rgba(255,200,222,.35),rgba(255,170,200,.18))}
 #collection-grid .mut-fx.sandstorm{background:repeating-linear-gradient(0deg,transparent 0 9px,rgba(255,224,170,.35) 9px 10px),linear-gradient(180deg,rgba(214,160,92,.4),rgba(176,118,52,.45))}
-#collection-grid .mut-fx.bloodmoon{background:linear-gradient(180deg,rgba(120,0,18,.18),rgba(190,10,30,.28));box-shadow:inset 0 0 24px 7px rgba(255,45,50,.55),inset 0 0 3px 2px rgba(255,120,120,.55);animation:bmPulse 2.8s ease-in-out infinite alternate}
+#collection-grid .mut-fx.bloodmoon{background:none;box-shadow:none;animation:none}
 @keyframes bmPulse{from{box-shadow:inset 0 0 18px 5px rgba(255,40,45,.42),inset 0 0 2px 1px rgba(255,110,110,.45)}to{box-shadow:inset 0 0 32px 10px rgba(255,55,60,.7),inset 0 0 4px 2px rgba(255,150,150,.7)}}
 .bm-bats{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2}
 .bm-bat{position:absolute;left:-12%;top:var(--y,30%);width:16px;height:8px;background:#160004;border-radius:50% 50% 40% 40%;opacity:0;animation:bmFly var(--d,4s) linear infinite;animation-delay:var(--dl,0s)}
@@ -3106,7 +3107,8 @@ saveGame = function(){const result=_saveGameWithOnline();scheduleOnlineScoreSync
 createLeaderboardUI();
 sbRestoreSession().then(()=>{updateOnlineAccountUI();if(sbCurrentUser())csPull()}).catch(()=>{});
 
-var csReady=false,csTimer=null,lastPushedSig="";
+var csReady=false,csTimer=null,lastPushedSig="",csLastCloudAt="",csPulling=false;
+function csAtNum(a){const n=Date.parse(a||"");return isNaN(n)?0:n}
 function localSig(){
   try{
     const inv=state.inventory.map(i=>i.uid+":"+i.id+":"+(Array.isArray(i.m)?i.m.join("+"):"")+":"+(i.t||"")+":"+(i.fe||0)).join("|");
@@ -3168,11 +3170,18 @@ async function csPull(quiet=false){
     forceFreshReset=false;
     try{localStorage.removeItem(FORCE_FRESH_KEY)}catch{}
   }
+  if(quiet&&(localSig()!==lastPushedSig||csTimer||csPulling))return;   /* never let the cloud overwrite unsynced local changes (rebirth / egg / spend) */
   if(typeof checkGlobalReset==="function"&&!(await checkGlobalReset()))return;
-  csReady=false;
+  const sigAtStart=localSig();
+  if(!quiet)csReady=false;
+  csPulling=true;
   try{
-    const rows=await sbRequest(`${CS_TABLE}?select=save,reset_at&user_id=eq.${encodeURIComponent(id)}&limit=1`);
+    const rows=await sbRequest(`${CS_TABLE}?select=save,reset_at,updated_at&user_id=eq.${encodeURIComponent(id)}&limit=1`);
     let row=rows&&rows[0];
+    if(quiet){
+      /* background check: only load when ANOTHER device wrote a newer save AND nothing changed here meanwhile */
+      if(!row||!row.save||localSig()!==sigAtStart||localSig()!==lastPushedSig||csTimer||csAtNum(row.updated_at)<=csAtNum(csLastCloudAt)){csPulling=false;return}
+    }
     /* v13: a cloud save written BEFORE the last server reset is stale -> delete it (server only removes stale rows), never load it */
     if(row&&lastServerReset&&!sameReset(row.reset_at,lastServerReset)){
       try{await wipeMyCloudData()}catch{}
@@ -3191,35 +3200,26 @@ async function csPull(quiet=false){
         const oldCount=oldParsed&&Array.isArray(oldParsed.inventory)?oldParsed.inventory.length:0;
         if(beforeInv.length>=oldCount)localStorage.setItem('max_click_simulator_pre_cloud_backup',lastSavedRaw||'');
       }catch{}
+      /* NO merging of old cloud values into local (that was the "MAX comes back after rebirth/egg" bug + a duplication exploit).
+         The save with MORE total progress wins as a whole; ties go to this device. */
+      let cloudTotal=0;try{cloudTotal=Number(parsed.total)||0}catch{}
+      if(localDirty&&!quiet&&Number(state.total)>=cloudTotal&&beforeInv){
+        csReady=true;csLastCloudAt=row.updated_at||csLastCloudAt;
+        csStatus('CLOUD SAVE: KEPT THIS DEVICE (MORE PROGRESS)');
+        csPulling=false;
+        await csPush();
+        return;
+      }
       applyCloudRaw(raw,parsed);
       csReady=true;
-      let merged=false;
-      if(localDirty){
-        merged=mergeInventoryLists(state.inventory,beforeInv);
-        for(const c of beforeClaims)if(!state.achievementClaims.includes(c)){state.achievementClaims.push(c);merged=true}
-        for(const e of (beforeState.eggCollection||[]))if(!state.eggCollection.includes(e)){state.eggCollection.push(e);merged=true}
-        if(beforeState.balance>state.balance){state.balance=beforeState.balance;merged=true}
-        if(beforeState.total>state.total){state.total=beforeState.total;merged=true}
-        if(beforeState.manual>state.manual){state.manual=beforeState.manual;merged=true}
-        if(beforeState.bestCombo>state.bestCombo){state.bestCombo=beforeState.bestCombo;merged=true}
-        if(beforeState.clickLevel>state.clickLevel){state.clickLevel=beforeState.clickLevel;merged=true}
-        if(beforeState.autoLevel>state.autoLevel){state.autoLevel=beforeState.autoLevel;merged=true}
-        if((beforeBu.rebirths|0)>(bu.rebirths|0)){bu.rebirths=beforeBu.rebirths;merged=true}
-        if((beforeBu.rp|0)>(bu.rp|0)){bu.rp=beforeBu.rp;merged=true}
-        for(const k in beforeBu.perks)if((beforeBu.perks[k]|0)>(bu.perks[k]|0)){bu.perks[k]=beforeBu.perks[k];merged=true}
-      }
-      if(merged){
-        if(!state.inventory.some(i=>i.uid===state.equippedUid))restoreMaxImage();
-        saveBU();unlocked=earned();checkShopUnlocks();saveGame();updateUI();
-        csStatus('CLOUD SAVE: MERGED LOCAL PROGRESS');
-      }
-      lastPushedSig=localSig();
+      csLastCloudAt=row.updated_at||csLastCloudAt;
+      lastPushedSig=localSig();csPulling=false;
       csStatus('CLOUD SAVE: LOADED '+state.inventory.length+' MAX · '+new Date().toLocaleTimeString());
       if(!quiet)notify('CLOUD SAVE LOADED','EVERYTHING ON YOUR ACCOUNT IS BACK');
     }else{
-      csReady=true;await csPush();if(!quiet)notify('CLOUD SAVE CREATED','YOUR PROGRESS IS NOW ON YOUR ACCOUNT');
+      csReady=true;csPulling=false;await csPush();if(!quiet)notify('CLOUD SAVE CREATED','YOUR PROGRESS IS NOW ON YOUR ACCOUNT');
     }
-  }catch(e){csStatus('CLOUD SAVE ERROR: '+(e.message||'failed')+' (run the SQL setup)',true)}
+  }catch(e){csPulling=false;csStatus('CLOUD SAVE ERROR: '+(e.message||'failed')+' (run the SQL setup)',true);try{csAutoRecover(e)}catch{}}
 }
 async function ensureResetMarker(){
   if(lastGlobalReset)return;
@@ -3235,20 +3235,21 @@ async function csPush(){
   const fresh=forceFreshReset;
   if(!fresh){
     try{
-      const rows=await sbRequest(`${CS_TABLE}?select=save&user_id=eq.${encodeURIComponent(id)}&limit=1`);
-      const saved=rows?.[0]?.save,raw=typeof saved==='string'?saved:(saved?JSON.stringify(saved):'');
-      if(raw){
+      const rows=await sbRequest(`${CS_TABLE}?select=save,updated_at&user_id=eq.${encodeURIComponent(id)}&limit=1`);
+      const saved=rows?.[0]?.save,raw=typeof saved==='string'?saved:(saved?JSON.stringify(saved):''),cAt=rows?.[0]?.updated_at||"";
+      /* another device wrote to this account since we last synced: the save with more total progress wins WHOLE (no value merging, so nothing "comes back") */
+      if(raw&&csLastCloudAt&&csAtNum(cAt)>csAtNum(csLastCloudAt)){
         const cloud=loadGame(raw);
-        let changed=mergeInventoryLists(state.inventory,cloud.inventory);
-        for(const c of cloud.achievementClaims||[])if(!state.achievementClaims.includes(c)){state.achievementClaims.push(c);changed=true}
-        for(const e of cloud.eggCollection||[])if(!state.eggCollection.includes(e)){state.eggCollection.push(e);changed=true}
-        if(cloud.balance>state.balance){state.balance=cloud.balance;changed=true}
-        if(cloud.total>state.total){state.total=cloud.total;changed=true}
-        if(changed){unlocked=earned();saveGame();updateUI();}
+        if(Number(cloud.total)>Number(state.total)){
+          applyCloudRaw(raw,parseSave(raw));csLastCloudAt=cAt;lastPushedSig=localSig();
+          csStatus('CLOUD SAVE: LOADED NEWER SAVE FROM ANOTHER DEVICE');return;
+        }
       }
     }catch{}
   }
-  await sbRequest(`${CS_TABLE}?on_conflict=user_id`,{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:id,save:lastSavedRaw||JSON.stringify(snapshot()),updated_at:new Date().toISOString(),reset_at:lastGlobalReset||null})});
+  const pushAt=new Date().toISOString();
+  await sbRequest(`${CS_TABLE}?on_conflict=user_id`,{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:id,save:lastSavedRaw||JSON.stringify(snapshot()),updated_at:pushAt,reset_at:lastGlobalReset||null})});
+  csLastCloudAt=pushAt;
   if(fresh){
     forceFreshReset=false;
     try{localStorage.removeItem(FORCE_FRESH_KEY)}catch{}
@@ -3256,19 +3257,31 @@ async function csPush(){
   lastPushedSig=localSig();
   csStatus('CLOUD SAVE: SYNCED '+new Date().toLocaleTimeString());
 }
+var csErrCount=0;
+/* cloud error that means "this device is out of date / broken" -> clear it automatically so the player can sign up or sign in again */
+function csAutoRecover(e){
+  const m=String((e&&e.message)||e||"");
+  if(/failed to fetch|networkerror|network request|load failed|timeout|aborted/i.test(m))return;   /* plain offline: do nothing */
+  if(/server was reset|reload|reset the game|jwt|token|expired|session|not authenticated|unauthor|invalid api|schema cache|relation .* does not exist|row-level security|permission denied|42501|PGRST/i.test(m)){
+    csErrCount++;
+    if(/server was reset|reload/i.test(m)||csErrCount>=2){
+      try{handleServerReset()}catch{}
+    }
+  }
+}
 function csSchedule(){
   if(!csReady||!sbCurrentUser())return;
   if(csTimer)return;
   if(localSig()===lastPushedSig)return;
   csTimer=setTimeout(()=>{
     csTimer=null;
-    csPush().catch(e=>csStatus('CLOUD SAVE ERROR: '+(e.message||'failed'),true));
-  },4000);
+    csPush().catch(e=>{csStatus('CLOUD SAVE ERROR: '+(e.message||'failed'),true);try{csAutoRecover(e)}catch{}});
+  },1200);
 }
 const _saveGameCloud=saveGame;
 saveGame=function(){const r=_saveGameCloud();csSchedule();return r};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&csReady&&sbCurrentUser()){if(csTimer){clearTimeout(csTimer);csTimer=null}csPush().catch(()=>{})}});
-setInterval(()=>{if(sbCurrentUser()&&csReady&&document.visibilityState==='visible')csPull(true).catch(()=>{})},20000);
+setInterval(()=>{if(sbCurrentUser()&&csReady&&document.visibilityState==='visible')csPull(true).catch(()=>{})},30000);
 window.addEventListener('focus',()=>{if(sbCurrentUser()&&csReady)setTimeout(()=>csPull(true).catch(()=>{}),700)});
 
 async function sessionStillValid(raw){
@@ -3331,7 +3344,15 @@ async function handleServerReset(){
     const now=Date.now();
     if(!(now-Number(g.t||0)<60000))g={t:now,n:0};
     if((g.n|0)>=2){
-      onlineMessage("SERVER WAS RESET but this device could not clear itself. Close the game, open it again and press RESET SAVE.",true);
+      if(!g.f){
+        /* last resort: wipe this device + sign out, so the player can SIGN UP again or sign in to an old account */
+        g.f=1;try{localStorage.setItem(RESET_GUARD_KEY,JSON.stringify(g))}catch{}
+        try{notify("CLOUD ERROR","RESETTING THIS DEVICE - SIGN UP OR SIGN IN AGAIN")}catch{}
+        let at2="";try{at2=await fetchServerResetAt()}catch{}
+        await hardLocalReset(at2||"",false);
+        return;
+      }
+      onlineMessage("Cloud error. Close the game and open it again, then sign up or sign in.",true);
       setTimeout(()=>{__resetRecovering=false},60000);
       return;
     }
